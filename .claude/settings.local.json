@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__serena__list_dir",
+      "mcp__serena__activate_project",
+      "Bash(tree:*)",
+      "Bash(npm create:*)",
+      "WebFetch(domain:boamp-datadila.opendatasoft.com)",
+      "WebSearch",
+      "Bash(npm install)",
+      "Bash(npm run build:*)",
+      "Bash(test:*)",
+      "mcp__serena__check_onboarding_performed",
+      "mcp__serena__onboarding",
+      "mcp__serena__get_symbols_overview",
+      "mcp__serena__write_memory",
+      "mcp__serena__think_about_collected_information",
+      "mcp__serena__read_memory",
+      "mcp__serena__search_for_pattern",
+      "Bash(mkdir:*)",
+      "Bash(npm run lint)",
+      "mcp__serena__find_symbol",
+      "Bash(npm run lint:*)",
+      "Bash(npx tsc:*)",
+      "Bash(node:*)",
+      "Bash(npx @playwright/mcp@latest:*)",
+      "Bash(npx playwright:*)",
+      "Bash(claude mcp:*)",
+      "mcp__serena__find_file"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

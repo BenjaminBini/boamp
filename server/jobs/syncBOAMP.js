@@ -192,9 +192,18 @@ export async function syncBOAMP() {
 
     while (hasMore) {
       const url = buildBOAMPUrl(offset, PAGE_SIZE);
+
+      // Log API call
+      const apiCallStart = Date.now();
+      console.log(`  - [BOAMP API] Calling: ${url}`);
+
       const response = await fetch(url);
+      const apiCallDuration = Date.now() - apiCallStart;
+
+      console.log(`  - [BOAMP API] Response: ${response.status} ${response.statusText} (${apiCallDuration}ms)`);
 
       if (!response.ok) {
+        console.error(`  - [BOAMP API] Error: ${response.status} ${response.statusText}`);
         throw new Error(`BOAMP API error: ${response.status} ${response.statusText}`);
       }
 
@@ -205,7 +214,7 @@ export async function syncBOAMP() {
       allRecords = allRecords.concat(records);
       offset += PAGE_SIZE;
 
-      console.log(`  - Fetched ${allRecords.length}/${totalCount} records...`);
+      console.log(`  - [BOAMP API] Fetched ${records.length} records (Total: ${allRecords.length}/${totalCount})`);
 
       // Stop if we've fetched all records or got less than PAGE_SIZE (last page)
       hasMore = records.length === PAGE_SIZE && allRecords.length < totalCount;

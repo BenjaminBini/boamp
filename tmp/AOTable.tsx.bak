@@ -16,6 +16,7 @@ interface AOTableProps {
 
 /**
  * Unified table component for BOAMP records
+ * Modern card design with clean borders and refined typography
  * Can be configured for different use cases (new AOs, tagged AOs, etc.)
  */
 export default function AOTable({
@@ -32,15 +33,19 @@ export default function AOTable({
   if (records.length === 0) {
     return (
       <div
-        className={`border border-gray-200 rounded-lg overflow-hidden ${height} flex flex-col`}
+        className={`border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden ${height} flex flex-col bg-white dark:bg-neutral-900`}
       >
-        <div className="flex-shrink-0 px-4 py-3 border-b border-gray-200 bg-gray-50">
-          <h3 className="text-sm font-semibold tracking-wider text-gray-700 uppercase">
+        <div className="flex-shrink-0 px-4 py-3 border-b border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800">
+          <h3 className="text-lg font-semibold text-neutral-800 dark:text-neutral-200">
             {title}
           </h3>
         </div>
-        <div className="flex items-center justify-center flex-grow px-4 py-8 text-sm text-left text-gray-500 bg-white">
-          {emptyMessage}
+        <div className="flex items-center justify-center flex-grow px-4 py-8">
+          <div className="text-center">
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+              {emptyMessage}
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -51,43 +56,48 @@ export default function AOTable({
     <div className="space-y-8">
       {/* Fixed-height card with scrollable table */}
       <div
-        className={`border border-gray-200 rounded-lg overflow-hidden ${height} flex flex-col`}
+        className={`border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden ${height} flex flex-col bg-white dark:bg-neutral-900`}
       >
         {/* Header */}
-        <div className="flex-shrink-0 px-4 py-3 border-b border-gray-200 bg-gray-50">
-          <h3 className="text-sm font-semibold tracking-wider text-gray-700 uppercase">
-            {title} ({records.length})
+        <div className="flex-shrink-0 px-4 py-3 border-b border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800">
+          <h3 className="text-lg font-semibold text-neutral-800 dark:text-neutral-200">
+            {title}{" "}
+            <span className="ml-2 text-sm font-medium text-neutral-600 dark:text-neutral-400">
+              ({records.length})
+            </span>
           </h3>
         </div>
 
         {/* Scrollable table */}
         <div className="flex-grow overflow-y-auto">
-          <table className="w-full divide-y divide-gray-200 table-auto">
-            <thead className="sticky top-0 z-10 bg-gray-100">
+          <table className="w-full table-auto">
+            <thead className="sticky top-0 z-10 bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-700">
               <tr>
                 <th
                   scope="col"
-                  className="w-12 px-4 py-3 pr-0 text-xs font-medium tracking-wider text-left text-gray-700 uppercase "
+                  className="w-12 px-4 py-3 pr-0 text-xs font-semibold tracking-wide text-left text-neutral-600 dark:text-neutral-400 uppercase"
+                  aria-label="Expand row"
                 ></th>
                 <th
                   scope="col"
-                  className="py-3 pr-4 text-xs font-medium tracking-wider text-left text-gray-700 uppercase"
+                  className="py-3 pr-4 text-xs font-semibold tracking-wide text-left text-neutral-600 dark:text-neutral-400 uppercase"
                 >
                   Appel d'offres
                 </th>
                 <th
                   scope="col"
-                  className="px-4 py-3 text-xs font-medium tracking-wider text-left text-gray-700 uppercase min-w-40"
+                  className="px-4 py-3 text-xs font-semibold tracking-wide text-left text-neutral-600 dark:text-neutral-400 uppercase min-w-40"
                 >
                   Date limite
                 </th>
                 <th
                   scope="col"
-                  className="py-3 text-xs font-medium tracking-wider text-left text-gray-700 uppercase spx-4 "
+                  className="py-3 px-4 text-xs font-semibold tracking-wide text-left text-neutral-600 dark:text-neutral-400 uppercase"
+                  aria-label="Actions"
                 ></th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-neutral-900 divide-y divide-neutral-100 dark:divide-neutral-800">
               <AnimatePresence>
                 {records.map((record) => (
                   <AORow
@@ -108,7 +118,7 @@ export default function AOTable({
           <div className="flex justify-center pt-4">
             <button
               onClick={() => setIsDeletedDialogOpen(true)}
-              className="px-4 py-2 text-sm font-medium text-gray-700 transition-colors duration-200 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+              className="px-4 py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300 transition-all duration-150 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-neutral-900"
             >
               Voir les derniers AO supprimés
             </button>

@@ -158,15 +158,23 @@ export async function expireAOs() {
     // 3. Optionally: Fetch from BOAMP API to check untracked AOs
     // (This part can still use the API to identify new expired AOs that were never tracked)
     let expiredUntrackedCount = 0;
-    
+
     try {
       const url = buildBOAMPUrl();
+
+      // Log API call
+      const apiCallStart = Date.now();
+      console.log(`  - [BOAMP API] Calling: ${url}`);
+
       const response = await fetch(url);
+      const apiCallDuration = Date.now() - apiCallStart;
+
+      console.log(`  - [BOAMP API] Response: ${response.status} ${response.statusText} (${apiCallDuration}ms)`);
 
       if (response.ok) {
         const data = await response.json();
         const allRecords = data.results || [];
-        console.log(`  - Fetched ${allRecords.length} AOs from BOAMP API`);
+        console.log(`  - [BOAMP API] Fetched ${allRecords.length} AOs from BOAMP API`);
 
         // Get all tracked AO IDs to identify untracked ones
         const trackedAOs = await getTrackedAOIds();
@@ -193,10 +201,10 @@ export async function expireAOs() {
         
         console.log(`  - Found ${expiredUntrackedCount} expired untracked AOs to move to blacklist`);
       } else {
-        console.warn(`  - BOAMP API error: ${response.status} ${response.statusText} (skipping untracked AO check)`);
+        console.warn(`  - [BOAMP API] Error: ${response.status} ${response.statusText} (skipping untracked AO check)`);
       }
     } catch (apiError) {
-      console.warn(`  - Failed to fetch from BOAMP API (skipping untracked AO check):`, apiError.message);
+      console.warn(`  - [BOAMP API] Failed to fetch (skipping untracked AO check):`, apiError.message);
     }
 
     const duration = Date.now() - startTime;

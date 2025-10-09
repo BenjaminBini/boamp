@@ -1,0 +1,253 @@
+import { forwardRef, type ReactNode, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import type { BOAMPRecord } from "../../types/boamp";
+import RelativeTime from "./RelativeTime";
+import ExternalLink from "./ExternalLink";
+import JsonTooltip from "../ui/JsonTooltip";
+import { ChevronDownIcon } from "../icons";
+
+interface AORowProps {
+  record: BOAMPRecord;
+  renderActions: (record: BOAMPRecord) => ReactNode;
+}
+
+/**
+ * Unified row component for AO tables
+ * Modern design with improved text hierarchy and expandable details
+ * Displays: name, ID, customer, publication date, relative time, and custom actions
+ * Animated with Framer Motion for smooth enter/exit transitions
+ * Uses forwardRef to properly handle refs from AnimatePresence
+ */
+const AORow = forwardRef<HTMLTableRowElement, AORowProps>(
+  ({ record, renderActions }, ref) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+
+    const formatDateCompact = (dateString: string): string => {
+      try {
+        const date = new Date(dateString);
+        return date.toLocaleDateString("fr-FR", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        });
+      } catch {
+        return dateString;
+      }
+    };
+
+    return (
+      <>
+        <motion.tr
+          ref={ref}
+          layout
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, x: -20 }}
+          transition={{
+            duration: 0.2,
+            ease: "easeOut",
+            layout: { duration: 0.3 },
+          }}
+          className={`transition-all duration-150 ${
+            isExpanded
+              ? "bg-primary-50/30 dark:bg-primary-950/20 border-l-4 border-l-primary-500 dark:border-l-primary-600"
+              : "hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+          }`}
+        >
+          {/* Expand/Collapse Button */}
+          <td className="text-center">
+            <button
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              aria-label={isExpanded ? "Réduire" : "Développer"}
+              aria-expanded={isExpanded}
+            >
+              <ChevronDownIcon
+                className={`w-5 h-5 text-neutral-600 dark:text-neutral-400 transition-transform duration-200 ${
+                  isExpanded ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {record.url_avis && (
+              <div className="mt-1">
+                <ExternalLink href={record.url_avis} />
+              </div>
+            )}
+          </td>
+
+          {/* Appel d'offres - Name, ID, Customer, Publication date */}
+          <td className="py-3 pr-4 overflow-hidden text-left">
+            <div className="space-y-1.5">
+              <div className="overflow-hidden text-xs text-neutral-500 dark:text-neutral-400">
+                <JsonTooltip data={record}>
+                  <span className="font-semibold underline decoration-dotted hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                    {record.idweb}
+                  </span>
+                </JsonTooltip>
+                <span className="mx-1">•</span>
+                <span>publié le {formatDateCompact(record.dateparution)}</span>
+              </div>
+              <div
+                className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 leading-snug"
+                title={record.objet}
+              >
+                {record.objet}
+              </div>
+              <div className="overflow-hidden text-xs text-neutral-600 dark:text-neutral-400">
+                <span
+                  className="inline align-bottom break-word"
+                  title={record.nomacheteur}
+                >
+                  {record.nomacheteur}
+                </span>
+              </div>
+            </div>
+          </td>
+
+          {/* Date limite - Relative time */}
+          <td className="px-4 py-3 text-sm text-left text-neutral-700 dark:text-neutral-300">
+            <RelativeTime dateString={record.datelimitereponse} />
+          </td>
+
+          {/* Actions */}
+          <td className="px-4 py-3 text-sm text-left">{renderActions(record)}</td>
+        </motion.tr>
+
+        {/* Expanded Details Row */}
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.tr
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="bg-primary-50/30 dark:bg-primary-950/20 border-l-4 border-l-primary-500 dark:border-l-primary-600"
+            >
+              <td colSpan={4} className="px-4 py-6">
+                <div className="bg-white dark:bg-neutral-900 rounded-lg border border-primary-200 dark:border-primary-800 p-4 shadow-sm">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                  {/* Left Column */}
+                  <div className="space-y-4">
+                    {record.type_marche && record.type_marche.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Type de marché
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.type_marche.join(", ")}
+                        </p>
+                      </div>
+                    )}
+                    {record.procedure_libelle && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Procédure
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.procedure_libelle}
+                        </p>
+                      </div>
+                    )}
+                    {record.famille_libelle && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Famille
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.famille_libelle}
+                        </p>
+                      </div>
+                    )}
+                    {record.nature_libelle && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Nature
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.nature_libelle}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Column */}
+                  <div className="space-y-4">
+                    {record.descripteur_libelle && record.descripteur_libelle.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Descripteurs
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.descripteur_libelle.join(", ")}
+                        </p>
+                      </div>
+                    )}
+                    {record.code_departement && record.code_departement.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Département(s)
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.code_departement.join(", ")}
+                        </p>
+                      </div>
+                    )}
+                    {record.perimetre && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            Périmètre
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.perimetre}
+                        </p>
+                      </div>
+                    )}
+                    {record.etat && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-1 w-8 bg-primary-500 rounded-full"></div>
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200 text-xs uppercase tracking-wide">
+                            État
+                          </span>
+                        </div>
+                        <p className="text-neutral-700 dark:text-neutral-300 ml-10">
+                          {record.etat}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  </div>
+                </div>
+              </td>
+            </motion.tr>
+          )}
+        </AnimatePresence>
+      </>
+    );
+  }
+);
+
+AORow.displayName = "AORow";
+
+export default AORow;

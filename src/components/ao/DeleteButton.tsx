@@ -1,5 +1,4 @@
 import ActionButton from "./ActionButton";
-import Icon from "../ui/Icon";
 
 interface DeleteButtonProps {
   onClick: () => void;

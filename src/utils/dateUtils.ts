@@ -113,3 +113,46 @@ export const getRelativeTime = (dateString: string): string => {
     return dateString;
   }
 };
+
+export type DateGroup = 'today' | 'yesterday' | 'lastWeek' | 'lastMonth' | 'lastYear' | 'previously';
+
+/**
+ * Categorize a publication date into time-based groups
+ */
+export const getDateGroup = (dateString: string): DateGroup => {
+  try {
+    const date = new Date(dateString);
+    const now = new Date();
+
+    // Reset time to midnight for accurate day comparison
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const pubDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+    const diffMs = today.getTime() - pubDate.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+    if (diffDays === 0) return 'today';
+    if (diffDays === 1) return 'yesterday';
+    if (diffDays <= 7) return 'lastWeek';
+    if (diffDays <= 30) return 'lastMonth';
+    if (diffDays <= 365) return 'lastYear';
+    return 'previously';
+  } catch {
+    return 'previously';
+  }
+};
+
+/**
+ * Get display title for a date group
+ */
+export const getDateGroupTitle = (group: DateGroup): string => {
+  const titles: Record<DateGroup, string> = {
+    today: "Aujourd'hui",
+    yesterday: 'Hier',
+    lastWeek: 'Cette semaine',
+    lastMonth: 'Ce mois-ci',
+    lastYear: 'Cette année',
+    previously: 'Précédemment',
+  };
+  return titles[group];
+};

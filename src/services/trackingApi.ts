@@ -6,7 +6,7 @@ import type { BOAMPRecord } from '../types/boamp';
 
 const API_BASE_URL = 'http://localhost:3001/api';
 
-export type AOTag = 'new' | 'in_progress' | 'negative_analysis' | 'analyzing' | 'won' | 'lost';
+export type AOTag = 'new' | 'analyzing' | 'in_progress' | 'no_go' | 'lost' | 'won';
 
 export interface AOTracking {
   idweb: string;

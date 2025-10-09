@@ -6,7 +6,7 @@ import { syncBOAMP } from '../jobs/syncBOAMP.js';
 const router = express.Router();
 
 // Valid tag values (codes)
-const VALID_TAGS = ['new', 'in_progress', 'negative_analysis', 'analyzing', 'won', 'lost'];
+const VALID_TAGS = ['new', 'analyzing', 'in_progress', 'no_go', 'lost', 'won'];
 
 // Helper to parse record data from database row
 function parseRecordData(row) {

@@ -4,103 +4,190 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-BOAMP Viewer is a React-based web application for browsing "Bulletin Officiel des Annonces des Marchés Publics" (Official Bulletin of Public Procurement Announcements). The app fetches data from the BOAMP OpenDataSoft API and displays it in an expandable table view.
+BOAMP Viewer is a full-stack React application for tracking French public procurement announcements (Appels d'Offres). It features a comprehensive tagging system where users can categorize AOs through their lifecycle: new → analyzing → in_progress → won/lost/no_go. The app combines real-time BOAMP API data with local tracking persistence.
+
+## Architecture Overview
+
+### Full-Stack Structure
+- **Frontend**: React 18 + TypeScript + Tailwind CSS (Vite dev server on :5173)
+- **Backend**: Express.js + SQLite REST API (port 3001)
+- **Data Integration**: BOAMP OpenDataSoft API with local tracking overlay
+
+### Key Data Flow
+1. Frontend fetches BOAMP records from external API (filtered by descripteur codes 163/186/183)
+2. User interactions (tagging, status changes) persist through local tracking API
+3. SQLite database stores AO status/tags without duplicating BOAMP data
+4. Frontend organizes records by tag into kanban-style columns
 
 ## Technology Stack
 
-- **Frontend Framework**: React 18+ with TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **API**: BOAMP OpenDataSoft API (https://boamp-datadila.opendatasoft.com)
+### Frontend
+- **React 18+** with TypeScript and hooks
+- **Vite** for build tooling and dev server
+- **Tailwind CSS** for utility-first styling
+- **Framer Motion** for smooth animations
+
+### Backend
+- **Express.js** web framework
+- **SQLite3** embedded database
+- **CORS** and body parsing middleware
+- **Background jobs** for AO expiration and sync
 
 ## Development Commands
 
 ### Setup
-
 ```bash
-npm install          # Install dependencies
+# Frontend dependencies
+npm install
+
+# Backend dependencies
+cd server && npm install
 ```
 
 ### Development
-
 ```bash
-npm run dev         # Start development server (usually http://localhost:5173)
-npm run build       # Build for production
-npm run preview     # Preview production build
-npm run lint        # Run ESLint
+# Option 1: Run separately
+npm run dev                    # Frontend (Vite dev server on :5173)
+cd server && npm run dev       # Backend (Express with --watch on :3001)
+
+# Option 2: Run both
+npm run dev & cd server && npm run dev
+```
+
+### Other Commands
+```bash
+npm run build                  # Build frontend for production
+npm run preview               # Preview production build
+npm run lint                  # Run ESLint
+cd server && npm run test:sync # Test BOAMP sync functionality
 ```
 
 ## API Integration
 
-### BOAMP API Endpoint
+### External BOAMP API
+- **Base URL**: `https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records`
+- **Documentation**: https://boamp-datadila.opendatasoft.com/explore/dataset/boamp/api/
+- **Query Language**: ODSQL (OpenDataSoft Query Language)
 
-- Base URL: `https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records`
-- Documentation: https://boamp-datadila.opendatasoft.com/explore/dataset/boamp/api/
+### Internal Tracking API
+- **Base URL**: `http://localhost:3001/api`
+- **Key Endpoints**:
+  - `GET /ao/:idweb` - Get tracking info for an AO
+  - `POST /ao/:idweb/tag` - Set tag/status for an AO
+  - `POST /ao/:idweb/discard` - Soft delete an AO
+  - `GET /ao/status/:tag` - Get all AOs with specific tag
 
-### Key API Parameters
-
-- `where`: Filter expression (e.g., for descripteur_code filtering)
-- `limit`: Number of records per request
+### Key API Parameters (External)
+- `where`: ODSQL filter expression (e.g., `descripteur_code:(163 OR 186 OR 183)`)
+- `limit`: Number of records per request (default: 20)
 - `offset`: Pagination offset
-- `order_by`: Sort field (e.g., `datelimitereponse`)
+- `order_by`: Sort field (e.g., `datelimitereponse DESC`)
 
 ### Filtering Requirements
-
 1. **Descripteur Code Filter**: Only show AOs with descripteur_code containing 163, 186, or 183
-   - Use array field filtering syntax from API documentation
-2. **Date Filter**: By default, show only AOs with `datelimitereponse` in the future
-   - Compare against current date using API's date comparison operators
+   - ODSQL syntax: `descripteur_code:(163 OR 186 OR 183)`
+2. **Date Filtering**: Multi-dimensional by publication and response dates
+   - Use ISO date strings with comparison operators
+   - Implemented in `src/utils/dateFilters.ts`
 
 ## Architecture
 
 ### Component Structure
+- **App Component**: Main container with tag-based state management (separate arrays per status)
+- **GridCard Component**: Modern card-based display with expand/collapse functionality
+- **Action Buttons**: Individual components for each status transition (AnalyzeButton, etc.)
+- **FilterBar Component**: Multi-dimensional filtering (publication date, response date, status)
+- **ColumnContainer Component**: Kanban-style layout for organizing AOs by status
 
-- **App Component**: Main container, manages state and data fetching
-- **AOTable Component**: Displays the table of Appels d'Offres with expandable rows
-- **AORow Component**: Individual row with expand/collapse functionality
-- **LoadMoreButton Component**: Pagination control showing remaining count
+### State Management Pattern
+```tsx
+// App.tsx organizes records by tag, not a single filtered array
+const [newRecords, setNewRecords] = useState<BOAMPRecord[]>([]);
+const [analyzingRecords, setAnalyzingRecords] = useState<BOAMPRecord[]>([]);
+const [inProgressRecords, setInProgressRecords] = useState<BOAMPRecord[]>([]);
+// ... separate state for each tag
+```
 
 ### Data Flow
+1. Fetch AOs from external BOAMP API with ODSQL filters
+2. Check local tracking API for existing status/tags
+3. Organize records into appropriate state arrays based on tags
+4. User actions update local tracking API
+5. State updates trigger UI reorganization
 
-1. Fetch AOs from API with initial filters applied
-2. Store in component state along with total count
-3. Display limited results (default page size)
-4. Load more on button click, appending to existing results
+### Database Schema
+```sql
+CREATE TABLE ao_tracking (
+  idweb TEXT PRIMARY KEY,           -- BOAMP record ID
+  tag TEXT CHECK(tag IN (...)),     -- Status enum
+  discarded INTEGER DEFAULT 0,     -- Soft delete flag  
+  record_data TEXT,                -- Full BOAMP JSON record
+  created_at DATETIME,
+  updated_at DATETIME
+);
+```
 
-### State Management
+## Development Patterns
 
-- Use React hooks (useState, useEffect) for data and UI state
-- Track: current AOs, total count, loading state, expanded rows, filters
+### TypeScript Conventions
+- **BOAMPRecord**: External API record structure (`src/types/boamp.ts`)
+- **AOTracking**: Internal tracking data structure (`src/services/trackingApi.ts`)
+- **AOTag**: Union type for status values (`'new' | 'analyzing' | 'in_progress' | 'won' | 'lost' | 'no_go'`)
+- Always include both BOAMP record and tracking info in components
 
-## Tailwind Configuration
+### UI Patterns
+- **Expandable Content**: Use Framer Motion for height animations
+- **Status Colors**: Centralized in `src/utils/statusColors.ts`
+- **Date Handling**: Separate utilities for publication vs response dates
+- **Filter Counts**: Always show record counts next to filter options
 
-- Configure for optimal React development
-- Use responsive utilities for mobile-friendly design
-- Leverage Tailwind's color palette and spacing scale
+### Code Patterns
 
-## Code Patterns
+#### Adding New Status/Tag
+1. Update `AOTag` type in `src/services/trackingApi.ts`
+2. Add database constraint in `server/db.js`
+3. Create action button component in `src/components/ao/`
+4. Add to state management in `App.tsx`
+5. Update filter bar and status colors
 
-### Expandable Rows
+#### Component Expansion
+- Use `framer-motion` for smooth height transitions
+- Track expansion state with `useState`
+- Use `ResizeObserver` for dynamic height measurement
+- Apply proper ARIA attributes for accessibility
 
-- Each row should toggle between collapsed (summary) and expanded (full details) states
-- Use conditional rendering based on row ID or index
-- Apply smooth transitions for better UX
-
-### Pagination
-
-- Track loaded count vs total count
-- Display "Load more (n remaining)" button when applicable
-- Hide button when all records are loaded
-
-### Error Handling
-
-- Handle API errors gracefully
+#### API Error Handling
+- Always handle API errors gracefully
 - Show loading states during data fetches
+- Use Toast component for user feedback
 - Validate API responses before rendering
 
-## Other instructions
+### Background Jobs
+- Located in `server/jobs/` directory
+- Use ES modules (`import/export`)
+- Scheduled with `setInterval` in `server.js`
+- Example: `expireAOs.js`, `syncBOAMP.js`
 
-- Alwayse use serena when navigating the sources or any other relevant usecase.
-- Always use agents for doc, code review or dev xc
-- Always use agents when relevent
-- always use serena and agents
+## Key Files to Remember
+
+- `src/App.tsx` - Main state management and data organization
+- `src/services/trackingApi.ts` - Backend API client
+- `src/components/ao/GridCard.tsx` - Main record display component
+- `src/utils/dateFilters.ts` - Date filtering logic
+- `server/routes/ao.js` - REST API endpoints
+- `server/db.js` - Database schema and initialization
+
+## ODSQL Query Examples
+
+```javascript
+// Filter by descripteur codes
+"descripteur_code:(163 OR 186 OR 183)"
+
+// Date range filtering
+"dateparution >= '2024-01-01' AND datelimitereponse >= now()"
+
+// Combined filters
+"descripteur_code:(163 OR 186 OR 183) AND datelimitereponse >= now()"
+```
+
+Remember: This is a stateful application - user actions persist data locally, not just filter external content.

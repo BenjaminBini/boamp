@@ -4,30 +4,62 @@ This document describes the complete lifecycle of an Appel d'Offres (AO) from th
 
 ## Overview
 
-AOs (Appels d'Offres) flow through our system from the BOAMP OpenDataSoft API into our tracking database, where users can categorize and manage them through various states. The system also includes automatic state management for expired AOs.
+AOs (Appels d'Offres) flow through our system from the BOAMP OpenDataSoft API into our tracking database, where users can categorize and manage them through various states in a kanban-style interface. The system also includes automatic state management for expired AOs.
 
 ---
+
+## Status Flow
+
+```
+new → analyzing → in_progress → won/lost/no_go
+ ↓         ↓           ↓            ↓
+Remove tag at any stage, or discard (soft delete)
+```
+
+### Status Definitions
+- **new**: Recently imported AOs awaiting review (auto-assigned by sync)
+- **analyzing**: AOs under evaluation for relevance/fit
+- **in_progress**: AOs being actively pursued (proposal preparation) 
+- **won**: Successfully awarded contracts
+- **lost**: Unsuccessful bids
+- **no_go**: AOs determined not worth pursuing
 
 ## State Diagram
 
 ```mermaid
 stateDiagram-v2
     [*] --> BOAMP_API: Fetch AOs
-    BOAMP_API --> New: Untracked AO
+    BOAMP_API --> New: Auto-sync job assigns
 
-    New --> InProgress: User sets tag
-    New --> NegativeAnalysis: User sets tag
-    New --> Analyzing: User sets tag
-    New --> Won: User sets tag
-    New --> Lost: User sets tag
-    New --> Deleted: User discards OR<br/>Scheduler expires
+    New --> Analyzing: User clicks "Analyze"
+    New --> InProgress: User clicks "Start"
+    New --> Won: User clicks "Won"
+    New --> Lost: User clicks "Lost"
+    New --> NoGo: User clicks "No Go"
+    New --> Discarded: User clicks "Delete"
 
-    InProgress --> NegativeAnalysis: User changes tag
-    InProgress --> Analyzing: User changes tag
-    InProgress --> Won: User changes tag
-    InProgress --> Lost: User changes tag
-    InProgress --> Deleted: User discards
-    InProgress --> New: User resets tracking
+    Analyzing --> InProgress: User clicks "Start"
+    Analyzing --> Won: User clicks "Won"
+    Analyzing --> Lost: User clicks "Lost"
+    Analyzing --> NoGo: User clicks "No Go"
+    Analyzing --> New: User removes tag
+    Analyzing --> Discarded: User discards
+
+    InProgress --> Won: User clicks "Won"
+    InProgress --> Lost: User clicks "Lost"
+    InProgress --> NoGo: User clicks "No Go"
+    InProgress --> New: User removes tag
+    InProgress --> Discarded: User discards
+
+    Won --> New: User removes tag
+    Lost --> New: User removes tag
+    NoGo --> New: User removes tag
+    
+    Won --> [*]: Final state
+    Lost --> [*]: Final state
+    NoGo --> [*]: Final state
+    Discarded --> [*]: Soft deleted
+```
 
     NegativeAnalysis --> InProgress: User changes tag
     NegativeAnalysis --> Analyzing: User changes tag

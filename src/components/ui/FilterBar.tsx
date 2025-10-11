@@ -1,5 +1,6 @@
 import FilterRow from "./FilterRow";
 import FilterButton from "./FilterButton";
+import StatusFlowFilter from "./StatusFlowFilter";
 
 export type PublicationDateFilter =
   | "today"
@@ -54,73 +55,70 @@ export default function FilterBar({
   counts,
 }: FilterBarProps) {
   const publicationDateOptions: Array<{ id: PublicationDateFilter; label: string }> = [
+    { id: "all", label: "Tout" },
     { id: "today", label: "Aujourd'hui" },
     { id: "yesterday", label: "Hier" },
     { id: "lastWeek", label: "Moins d'une semaine" },
     { id: "lastMonth", label: "Moins d'un mois" },
     { id: "lastYear", label: "Moins d'un an" },
-    { id: "all", label: "Tout" },
   ];
 
   const responseDateOptions: Array<{ id: ResponseDateFilter; label: string }> = [
+    { id: "all", label: "Tout" },
     { id: "today", label: "Aujourd'hui" },
     { id: "tomorrow", label: "Demain" },
     { id: "nextWeek", label: "Moins d'une semaine" },
     { id: "nextMonth", label: "Moins d'un mois" },
     { id: "nextYear", label: "Moins d'un an" },
-    { id: "all", label: "Tout" },
-  ];
-
-  const statusOptions: Array<{ id: StatusFilter; label: string }> = [
-    { id: "all", label: "Tous" },
-    { id: "new", label: "Nouveau" },
-    { id: "analyzing", label: "En analyse" },
-    { id: "in_progress", label: "Réponse en cours" },
-    { id: "no_go", label: "No go" },
-    { id: "lost", label: "Perdu" },
-    { id: "won", label: "Gagné" },
   ];
 
   return (
-    <div className="space-y-4">
-      {/* Publication Date Filter */}
-      <FilterRow label="Date de publication:">
-        {publicationDateOptions.map((option) => (
-          <FilterButton
-            key={option.id}
-            label={option.label}
-            count={counts.publicationDate[option.id]}
-            isActive={publicationDate === option.id}
-            onClick={() => onPublicationDateChange(option.id)}
+    <div className="w-full">
+      {/* Desktop: Two-column grid | Mobile: Single column */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+        {/* Left Column: Status Filter (State Machine Visualization) */}
+        <section className="space-y-2" aria-label="Status filter">
+          <label className="text-sm font-medium text-neutral-400">Statut:</label>
+          <StatusFlowFilter
+            status={status}
+            onStatusChange={onStatusChange}
+            counts={counts.status}
           />
-        ))}
-      </FilterRow>
+        </section>
 
-      {/* Response Date Filter */}
-      <FilterRow label="Date de réponse:">
-        {responseDateOptions.map((option) => (
-          <FilterButton
-            key={option.id}
-            label={option.label}
-            count={counts.responseDate[option.id]}
-            isActive={responseDate === option.id}
-            onClick={() => onResponseDateChange(option.id)}
-          />
-        ))}
-      </FilterRow>
+        {/* Right Column: Date Filters (Stacked Vertically) */}
+        <section className="space-y-6" aria-label="Date filters">
+          {/* Publication Date Filter */}
+          <div>
+            <FilterRow label="Date de publication:">
+              {publicationDateOptions.map((option) => (
+                <FilterButton
+                  key={option.id}
+                  label={option.label}
+                  count={counts.publicationDate[option.id]}
+                  isActive={publicationDate === option.id}
+                  onClick={() => onPublicationDateChange(option.id)}
+                />
+              ))}
+            </FilterRow>
+          </div>
 
-      {/* Status Filter */}
-      <FilterRow label="Statut:">
-        {statusOptions.map((option) => (
-          <FilterButton
-            key={option.id}
-            label={option.label}
-            count={counts.status[option.id]}
-            isActive={status === option.id}
-            onClick={() => onStatusChange(option.id)}
-          />
-        ))}
-      </FilterRow>
+          {/* Response Date Filter */}
+          <div>
+            <FilterRow label="Date de réponse:">
+              {responseDateOptions.map((option) => (
+                <FilterButton
+                  key={option.id}
+                  label={option.label}
+                  count={counts.responseDate[option.id]}
+                  isActive={responseDate === option.id}
+                  onClick={() => onResponseDateChange(option.id)}
+                />
+              ))}
+            </FilterRow>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

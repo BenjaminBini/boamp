@@ -1,36 +1,71 @@
-# BOAMP Automatic Synchronization Feature
+# BOAMP Automatic Synchronization
 
 ## Overview
 
-This feature implements automatic tracking and synchronization of AOs (Appels d'Offres) from the BOAMP API to the local database.
+The BOAMP synchronization system automatically tracks and synchronizes AOs (Appels d'Offres) from the BOAMP API to the local database.
 
-## Key Features
+## Features
 
-### 1. New "new" Status
-- A new status called "new" has been added to track freshly discovered AOs
-- AOs automatically fetched from BOAMP API are marked with this status
-- Users can then manually change the status to other values (analyzing, in_progress, etc.)
+### Automatic Tracking
 
-### 2. Automatic Tracking
 - All AOs fetched from BOAMP API are automatically tracked in the database
 - No manual intervention required for initial tracking
 
-### 3. Periodic Synchronization
+### Periodic Synchronization
+
 - Background job runs every 30 minutes by default
 - Fetches all matching AOs from BOAMP API
 - Compares with existing database records
 - Inserts new AOs with status "new"
 - Updates existing AOs if data has changed (preserves existing status)
 
-### 4. Smart Data Comparison
+### Smart Data Comparison
+
 - Detects changes in key AO fields:
   - objet, objetmodif
   - datelimitereponse
   - typeaoachat, famillecible
   - naturemarcheregion, formeprix
-  - procedureavisancien, typemarcheordonnance2015
-  - adresseweb
-  - descripteur, descripteur_code
+  ## Architecture
+
+### Backend Components
+
+#### Database Schema (`server/db.js`)
+
+- `ao_tracking` table with status values including "new"
+- Automatic table creation on first server start
+
+#### Sync Job (`server/jobs/syncBOAMP.js`)
+
+- Main sync function: `syncBOAMP()`
+- Scheduler function: `scheduleSyncBOAMP(intervalMs)`
+- Comparison logic: `hasRecordChanged(oldRecord, newRecord)`
+- Database operations: `insertNewAO()`, `updateAO()`
+
+#### API Routes (`server/routes/ao.js`)
+
+- Manual trigger endpoint: `POST /api/ao/jobs/sync`
+- Status management endpoints
+
+#### Server Integration (`server/server.js`)
+
+- Sync scheduler started on server startup
+- Graceful shutdown handling for the scheduler
+
+### Frontend Integration
+
+#### Type Definitions (`src/services/trackingApi.ts`)
+
+- AOTag type includes "new" status
+
+#### Status Labels (`src/utils/statusLabels.ts`)
+
+- French label: "Nouveau" for "new" status
+
+#### App Logic (`src/App.tsx`)
+
+- AOs with "new" status appear in main interface
+- Kanban-style organization by status
 - Only updates records when actual changes are detected
 
 ## Architecture
@@ -38,32 +73,39 @@ This feature implements automatic tracking and synchronization of AOs (Appels d'
 ### Backend Components
 
 #### 1. Database Schema (`server/db.js`)
+
 - `ao_tracking` table with "new" status in CHECK constraint
 - Automatic table creation on first server start
 
 #### 2. Sync Job (`server/jobs/syncBOAMP.js`)
+
 - Main sync function: `syncBOAMP()`
 - Scheduler function: `scheduleSyncBOAMP(intervalMs)`
 - Comparison logic: `hasRecordChanged(oldRecord, newRecord)`
 - Database operations: `insertNewAO()`, `updateAO()`
 
 #### 3. API Routes (`server/routes/ao.js`)
+
 - Updated VALID_TAGS array to include "new"
 - Manual trigger endpoint: `POST /api/ao/jobs/sync`
 
 #### 4. Server Integration (`server/server.js`)
+
 - Sync scheduler started on server startup
 - Graceful shutdown handling for the scheduler
 
 ### Frontend Components
 
 #### 1. Type Definitions (`src/services/trackingApi.ts`)
+
 - Updated AOTag type to include "new"
 
 #### 2. Status Labels (`src/utils/statusLabels.ts`)
+
 - Added French label: "Nouveau" for "new" status
 
 #### 3. App Logic (`src/App.tsx`)
+
 - Updated filter logic to show AOs with "new" status in the main table
 - Maintains existing workflow for manual status changes
 
@@ -79,6 +121,7 @@ npm start
 ```
 
 Output:
+
 ```
 BOAMP Backend API running on http://localhost:3001
 Scheduling BOAMP sync job to run every 1800000ms (30 minutes)
@@ -94,6 +137,7 @@ curl -X POST http://localhost:3001/api/ao/jobs/sync
 ```
 
 Response:
+
 ```json
 {
   "success": true,
@@ -125,6 +169,7 @@ const syncBOAMPInterval = scheduleSyncBOAMP(3600000);
 ### BOAMP API Filters
 
 The sync job uses the same filters as the frontend:
+
 - Descripteur codes: 163, 186, 183
 - Date filter: Only future deadlines (datelimitereponse >= today)
 
@@ -137,13 +182,13 @@ To modify filters, edit `server/jobs/syncBOAMP.js`, function `buildBOAMPUrl()`.
 The sync job logs detailed information:
 
 ```
-[2025-10-07T10:00:00.000Z] Starting BOAMP sync job...
+[TIMESTAMP] Starting BOAMP sync job...
   - Fetching from: https://boamp-datadila.opendatasoft.com/api/...
   - Fetched 150 AOs from BOAMP API
   - Found 100 tracked AOs in database
   - ✓ Inserted new AO: IDWEB123
   - ↻ Updated AO: IDWEB456 (status: analyzing)
-[2025-10-07T10:00:05.000Z] BOAMP sync job completed in 5000ms
+[TIMESTAMP] BOAMP sync job completed in 5000ms
   - Inserted: 5 new AOs
   - Updated: 2 existing AOs
   - Skipped: 143 unchanged AOs
@@ -159,57 +204,43 @@ curl http://localhost:3001/health
 
 ## Workflow
 
-### For New AOs
+### New AOs
 
 1. Sync job fetches AO from BOAMP API
 2. AO is not in database → Insert with status "new"
-3. AO appears in frontend "Nouveaux appels d'offres" section
-4. User clicks "Analyser" → Status changes to "analyzing"
-5. AO moves to "Analyse en cours" section
+3. AO appears in frontend "New" column
+4. User clicks action button → Status changes accordingly
+5. AO moves to appropriate status column
 
-### For Existing AOs
+### Existing AOs
 
 1. Sync job fetches AO from BOAMP API
 2. AO exists in database → Compare data
 3. If data changed → Update record_data (preserve status)
 4. If data unchanged → Skip
 
-### Status Transitions
+### Status Flow
 
 ```
-new → analyzing → in_progress → won/lost
+new → analyzing → in_progress → won/lost/no_go
 ```
 
-Or:
-
-```
-new → analyzing → negative_analysis
-```
-
-Note: To remove an AO from tracking, use the discard endpoint which moves it to the blacklist table. See BLACKLIST-SYSTEM.md for details.
+Users can remove tags to return AOs to untagged state, or discard AOs using the blacklist system.
 
 ## Troubleshooting
 
-### Issue: Sync job not running
+### Sync Job Not Running
 
-**Solution**: Check server logs for errors. Ensure BOAMP API is accessible:
+Check server logs for errors. Ensure BOAMP API is accessible:
+
 ```bash
 curl "https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records?limit=1"
 ```
 
-### Issue: Too many duplicates
+### Database Issues
 
-**Solution**: The sync job uses `idweb` as primary key. Duplicates should not occur. Check database integrity:
+Check database integrity:
+
 ```bash
 sqlite3 server/boamp.db "SELECT idweb, COUNT(*) FROM ao_tracking GROUP BY idweb HAVING COUNT(*) > 1"
 ```
-
-## Future Enhancements
-
-Possible improvements:
-- Add webhook support for real-time updates
-- Implement incremental sync (only fetch recent changes)
-- Add notification system for new AOs
-- Create admin dashboard for sync monitoring
-- Add retry logic with exponential backoff
-- Support for multiple BOAMP data sources

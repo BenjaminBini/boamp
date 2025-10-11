@@ -6,8 +6,8 @@ interface BadgeProps {
 }
 
 /**
- * Badge - Circular badge component with customizable colors
- * Used for displaying IDs or other small pieces of information
+ * Badge - Compact badge component with customizable colors
+ * Used for displaying status labels or other small pieces of information
  */
 export default function Badge({
   children,
@@ -16,8 +16,8 @@ export default function Badge({
   bgColor = "bg-neutral-950"
 }: BadgeProps) {
   return (
-    <div className={`absolute -top-3 -left-3 ${bgColor} border ${borderColor} rounded-full px-2 h-10 flex items-center justify-center min-w-[2.5rem]`}>
-      <span className={`${textColor} font-mono font-bold text-xs`}>
+    <div className={`absolute -top-2 -left-2 ${bgColor} border ${borderColor} rounded-md px-2 py-1 flex items-center justify-center`}>
+      <span className={`${textColor} font-semibold text-[10px] uppercase tracking-wide`}>
         {children}
       </span>
     </div>

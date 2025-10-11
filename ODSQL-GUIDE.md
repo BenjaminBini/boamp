@@ -13,10 +13,10 @@ ODSQL (Opendatasoft Query Language) is used to filter and query the BOAMP API. T
 descripteur_code in ("163", "186", "183")
 
 // Date filter (future deadlines only)
-datelimitereponse >= "2025-10-06"
+datelimitereponse >= "2024-01-01"
 
 // Combined with AND
-descripteur_code in ("163", "186", "183") AND datelimitereponse >= "2025-10-06"
+descripteur_code in ("163", "186", "183") AND datelimitereponse >= "2024-01-01"
 ```
 
 ## ODSQL Syntax Reference
@@ -152,17 +152,17 @@ descripteur_code in ("163") OR nomacheteur LIKE "Ministère"
 
 ### Key Filterable Fields
 
-| Field | Type | Description | Example |
-|-------|------|-------------|---------|
-| `descripteur_code` | Array | Category codes | `in ("163", "186")` |
-| `datelimitereponse` | DateTime | Response deadline | `>= "2025-10-06"` |
-| `dateparution` | Date | Publication date | `= "2025-10-06"` |
-| `code_departement` | Array | Department codes | `in ("75", "92")` |
-| `nomacheteur` | String | Buyer name | `LIKE "Paris"` |
-| `etat` | String | Status | `= "publie"` |
-| `famille` | String | Family code | `= "01"` |
-| `nature` | String | Nature code | `= "M"` |
-| `perimetre` | String | Scope | `= "L"` |
+| Field               | Type     | Description       | Example             |
+| ------------------- | -------- | ----------------- | ------------------- |
+| `descripteur_code`  | Array    | Category codes    | `in ("163", "186")` |
+| `datelimitereponse` | DateTime | Response deadline | `>= "2025-10-06"`   |
+| `dateparution`      | Date     | Publication date  | `= "2025-10-06"`    |
+| `code_departement`  | Array    | Department codes  | `in ("75", "92")`   |
+| `nomacheteur`       | String   | Buyer name        | `LIKE "Paris"`      |
+| `etat`              | String   | Status            | `= "publie"`        |
+| `famille`           | String   | Family code       | `= "01"`            |
+| `nature`            | String   | Nature code       | `= "M"`             |
+| `perimetre`         | String   | Scope             | `= "L"`             |
 
 ## API Query Parameters
 
@@ -171,9 +171,9 @@ descripteur_code in ("163") OR nomacheteur LIKE "Ministère"
 ```javascript
 const params = new URLSearchParams({
   where: 'descripteur_code in ("163") AND datelimitereponse >= "2025-10-06"',
-  limit: '20',
-  offset: '0',
-  order_by: 'datelimitereponse DESC'
+  limit: "20",
+  offset: "0",
+  order_by: "datelimitereponse DESC",
 });
 
 const url = `https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records?${params}`;
@@ -210,16 +210,16 @@ export const buildDescripteurFilter = (): string => {
 ```typescript
 export const buildDateFilter = (): string => {
   // Option 1: Future deadlines only (current)
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toISOString().split("T")[0];
   return `datelimitereponse >= "${today}"`;
 
   // Option 2: Last 30 days
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  return `dateparution >= "${thirtyDaysAgo.toISOString().split('T')[0]}"`;
+  return `dateparution >= "${thirtyDaysAgo.toISOString().split("T")[0]}"`;
 
   // Option 3: No date filter
-  return '';
+  return "";
 };
 ```
 
@@ -227,12 +227,12 @@ export const buildDateFilter = (): string => {
 
 ```typescript
 export const buildDepartmentFilter = (departments: string[]): string => {
-  const deptList = departments.map(d => `"${d}"`).join(', ');
+  const deptList = departments.map((d) => `"${d}"`).join(", ");
   return `code_departement in (${deptList})`;
 };
 
 // In buildWhereClause
-filters.push(buildDepartmentFilter(['75', '92', '93', '94']));
+filters.push(buildDepartmentFilter(["75", "92", "93", "94"]));
 ```
 
 ## Testing Queries
@@ -244,6 +244,7 @@ https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/
 ```
 
 Or use the Opendatasoft explore interface:
+
 ```
 https://boamp-datadila.opendatasoft.com/explore/dataset/boamp/
 ```

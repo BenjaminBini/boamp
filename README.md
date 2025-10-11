@@ -4,7 +4,7 @@ A full-stack React application for tracking and managing French public procureme
 
 ## Features
 
-- **AO Tracking System**: Tag and track announcements through their lifecycle (new → analyzing → in_progress → won/lost/no_go)
+- **AO Tracking System**: Tag and track announcements through their lifecycle (new → analyzing → in_progress → won/lost, or analyzing → no_go)
 - **Kanban-Style Interface**: Organize AOs in columns by status for visual project management
 - **Real-time Data**: Fetches live data from the BOAMP OpenDataSoft API
 - **Smart Filtering**: Multi-dimensional filtering by publication date, response date, and status
@@ -24,6 +24,7 @@ A full-stack React application for tracking and managing French public procureme
 ## Tech Stack
 
 ### Frontend
+
 - **React 18.3** - Modern UI library with hooks
 - **Vite 6.0** - Lightning-fast build tool and dev server
 - **TypeScript 5.7** - Type-safe JavaScript
@@ -31,6 +32,7 @@ A full-stack React application for tracking and managing French public procureme
 - **Framer Motion 12** - Smooth animations and transitions
 
 ### Backend
+
 - **Express.js 4.18** - Web application framework
 - **SQLite3 5.1** - Embedded database for tracking
 - **CORS** - Cross-origin resource sharing
@@ -102,6 +104,7 @@ cd server && npm install
 The application requires both frontend and backend servers:
 
 **Option 1: Run both simultaneously**
+
 ```bash
 # Terminal 1: Frontend (Vite dev server)
 npm run dev
@@ -111,6 +114,7 @@ cd server && npm run dev
 ```
 
 **Option 2: One-liner (runs both in background)**
+
 ```bash
 npm run dev & cd server && npm run dev
 ```
@@ -122,6 +126,7 @@ npm run dev & cd server && npm run dev
 ### Database
 
 The SQLite database (`server/boamp.db`) is automatically created on first run with the following tables:
+
 - `ao_tracking` - AO status and tags
 - `ao_blacklist` - Discarded AOs
 
@@ -142,6 +147,7 @@ npm run lint
 ## API Integration
 
 ### External BOAMP API
+
 - **Endpoint**: `https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records`
 - **Query Language**: ODSQL (Opendatasoft Query Language)
 - **Default Filters**:
@@ -149,6 +155,7 @@ npm run lint
   - Date filters for publication and response deadlines
 
 ### Internal Tracking API
+
 - **Base URL**: `http://localhost:3001/api`
 - **Endpoints**:
   - `GET /ao/:idweb` - Get tracking info for an AO
@@ -160,7 +167,9 @@ npm run lint
 ## Key Components
 
 ### App.tsx
+
 Main application with tag-based state management:
+
 ```tsx
 const [newRecords, setNewRecords] = useState<BOAMPRecord[]>([]);
 const [analyzingRecords, setAnalyzingRecords] = useState<BOAMPRecord[]>([]);
@@ -168,23 +177,29 @@ const [analyzingRecords, setAnalyzingRecords] = useState<BOAMPRecord[]>([]);
 ```
 
 ### GridCard
+
 Modern card component featuring:
+
 - Smooth expand/collapse with Framer Motion
 - Status badges with color coding
 - Action buttons for status transitions
 - JSON data tooltip for debugging
 
 ### FilterBar
+
 Multi-dimensional filtering:
+
 - Publication date (today, yesterday, last week, etc.)
 - Response date (today, tomorrow, next week, etc.)
 - Status filter (all, new, analyzing, etc.)
 - Real-time count display for each filter option
 
 ### Action Buttons
+
 Individual components for each status transition:
+
 - `AnalyzeButton` - Move to analyzing
-- `InProgressButton` - Move to in_progress  
+- `InProgressButton` - Move to in_progress
 - `WonButton`, `LostButton`, `NoGoButton` - Final states
 - `RemoveTagButton` - Remove status/tag
 - `DeleteButton` - Soft delete (discard)
@@ -192,12 +207,20 @@ Individual components for each status transition:
 ## AO Lifecycle & Status Flow
 
 ```
-new → analyzing → in_progress → won/lost/no_go
+### Status Flow
+
+AO announcements progress through specific state transitions:
+
+- **new** → **analyzing** (research/evaluation) OR **archive** (discard)
+- **analyzing** → **in_progress** (active pursuit) OR **no_go** (decision not to pursue)
+- **in_progress** → **won** (successful) OR **lost** (unsuccessful)
+- Final states (**won/lost/no_go**) → **remove tag** (return to untracked)
  ↓         ↓           ↓            ↓
 Remove tag at any stage, or discard (soft delete)
 ```
 
 ### Status Definitions
+
 - **new**: Recently imported AOs awaiting review
 - **analyzing**: AOs under evaluation for relevance/fit
 - **in_progress**: AOs being actively pursued (proposal preparation)
@@ -208,6 +231,7 @@ Remove tag at any stage, or discard (soft delete)
 ## Database Schema
 
 ### ao_tracking Table
+
 ```sql
 CREATE TABLE ao_tracking (
   idweb TEXT PRIMARY KEY,           -- BOAMP record ID
@@ -224,6 +248,7 @@ The application stores the complete BOAMP record in `record_data` for offline ac
 ## Data Fields
 
 Each BOAMP record includes:
+
 - **idweb**: Unique identifier
 - **objet**: Announcement title/object
 - **nomacheteur**: Buyer organization name

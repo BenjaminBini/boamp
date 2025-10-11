@@ -10,103 +10,63 @@ AOs (Appels d'Offres) flow through our system from the BOAMP OpenDataSoft API in
 
 ## Status Flow
 
+**System Flow:**
+
 ```
-new → analyzing → in_progress → won/lost/no_go
- ↓         ↓           ↓            ↓
-Remove tag at any stage, or discard (soft delete)
+BOAMP API → new → [TRACKING SYSTEM] → discarded storage
+```
+
+**Tracking State Machine:**
+
+```
+analyzing → in_progress → won/lost
+     ↓
+  no_go
+
+Note: From any tracking state, AOs can be discarded (moved to separate storage)
 ```
 
 ### Status Definitions
-- **new**: Recently imported AOs awaiting review (auto-assigned by sync)
+
+- **new**: Entry point into tracking system (first interaction with AO from BOAMP API)
 - **analyzing**: AOs under evaluation for relevance/fit
-- **in_progress**: AOs being actively pursued (proposal preparation) 
-- **won**: Successfully awarded contracts
-- **lost**: Unsuccessful bids
-- **no_go**: AOs determined not worth pursuing
+- **in_progress**: AOs being actively pursued (proposal preparation)
+- **no_go**: AOs determined not worth pursuing (from analyzing stage)
+- **won**: Successfully awarded contracts (from in_progress stage)
+- **lost**: Unsuccessful bids (from in_progress stage)
 
 ## State Diagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> BOAMP_API: Fetch AOs
-    BOAMP_API --> New: Auto-sync job assigns
+    [*] --> BOAMP_API: System fetches AOs
+    BOAMP_API --> TrackingSystem: AOs enter tracking via sync job
 
-    New --> Analyzing: User clicks "Analyze"
-    New --> InProgress: User clicks "Start"
-    New --> Won: User clicks "Won"
-    New --> Lost: User clicks "Lost"
-    New --> NoGo: User clicks "No Go"
-    New --> Discarded: User clicks "Delete"
+    state TrackingSystem {
+        direction LR
+        [*] --> New: Auto-assigned by sync job only
 
-    Analyzing --> InProgress: User clicks "Start"
-    Analyzing --> Won: User clicks "Won"
-    Analyzing --> Lost: User clicks "Lost"
-    Analyzing --> NoGo: User clicks "No Go"
-    Analyzing --> New: User removes tag
-    Analyzing --> Discarded: User discards
+        New --> Analyzing: User clicks "Analyze"
 
-    InProgress --> Won: User clicks "Won"
-    InProgress --> Lost: User clicks "Lost"
-    InProgress --> NoGo: User clicks "No Go"
-    InProgress --> New: User removes tag
-    InProgress --> Discarded: User discards
+        Analyzing --> InProgress: User clicks "Start"
+        Analyzing --> NoGo: User clicks "No Go"
 
-    Won --> New: User removes tag
-    Lost --> New: User removes tag
-    NoGo --> New: User removes tag
-    
-    Won --> [*]: Final state
-    Lost --> [*]: Final state
-    NoGo --> [*]: Final state
-    Discarded --> [*]: Soft deleted
-```
+        InProgress --> Won: User clicks "Won"
+        InProgress --> Lost: User clicks "Lost"
+    }
 
-    NegativeAnalysis --> InProgress: User changes tag
-    NegativeAnalysis --> Analyzing: User changes tag
-    NegativeAnalysis --> Won: User changes tag
-    NegativeAnalysis --> Lost: User changes tag
-    NegativeAnalysis --> Deleted: User discards
-    NegativeAnalysis --> New: User resets tracking
+    TrackingSystem --> DiscardedStorage: User clicks "Discard" (moved to separate storage)
 
-    Analyzing --> InProgress: User changes tag
-    Analyzing --> NegativeAnalysis: User changes tag
-    Analyzing --> Won: User changes tag
-    Analyzing --> Lost: User changes tag
-    Analyzing --> Deleted: User discards
-    Analyzing --> New: User resets tracking
-
-    Won --> InProgress: User changes tag
-    Won --> NegativeAnalysis: User changes tag
-    Won --> Analyzing: User changes tag
-    Won --> Lost: User changes tag
-    Won --> Deleted: User discards
-    Won --> New: User resets tracking
-
-    Lost --> InProgress: User changes tag
-    Lost --> NegativeAnalysis: User changes tag
-    Lost --> Analyzing: User changes tag
-    Lost --> Won: User changes tag
-    Lost --> Deleted: User discards
-    Lost --> New: User resets tracking
-
-    Deleted --> InProgress: User changes tag
-    Deleted --> NegativeAnalysis: User changes tag
-    Deleted --> Analyzing: User changes tag
-    Deleted --> Won: User changes tag
-    Deleted --> Lost: User changes tag
-    Deleted --> New: User resets tracking
-
-    New --> [*]: Removed from BOAMP
-    Deleted --> [*]: Archived
-
-    note right of New
-        Not tracked in database
-        Visible in "New" list
+    note right of TrackingSystem
+        All visible AO states
+        Stored in ao_tracking table
+        Entry point is "New" state via sync
     end note
 
-    note right of Deleted
-        Marked for exclusion
-        Can be recovered
+    note right of DiscardedStorage
+        Final state
+        Separate from active tracking
+        Cannot be recovered
     end note
 ```
 
@@ -114,49 +74,55 @@ stateDiagram-v2
 
 ## States
 
-### 1. **New** (Implicit State)
-- **Description**: AO exists in BOAMP API but has no tracking entry in our database
+### 1. **New** (`new`)
+
+- **Description**: Entry point into tracking system - AO has been processed by sync job
 - **Characteristics**:
-  - Not stored in `ao_tracking` table
+  - Stored in `ao_tracking` table with `tag = 'new'`
   - Visible in the "New AOs" list in the UI
-  - Fetched dynamically from BOAMP API
-  - Filtered by descripteur codes (163, 186, 183)
-  - Only shown if `datelimitereponse` is in the future (by default)
-- **Database**: No entry exists
+  - Contains cached BOAMP record data
+  - Created automatically by sync job only
+- **Database**: `tag = 'new'`
 
 ### 2. **In Progress** (`in_progress`)
+
 - **Description**: AO is being actively worked on
 - **Use Case**: User is preparing a response, gathering information, or actively pursuing the opportunity
 - **Database**: `tag = 'in_progress'`
 
 ### 3. **Negative Analysis** (`negative_analysis`)
+
 - **Description**: AO has been analyzed and deemed not suitable
 - **Use Case**: After review, the AO doesn't match company capabilities or strategic goals
 - **Database**: `tag = 'negative_analysis'`
 
 ### 4. **Analyzing** (`analyzing`)
+
 - **Description**: AO is under evaluation
 - **Use Case**: Team is reviewing requirements, feasibility, and deciding whether to pursue
 - **Database**: `tag = 'analyzing'`
 
 ### 5. **Won** (`won`)
+
 - **Description**: Successfully won the contract
 - **Use Case**: Response was submitted and contract was awarded
 - **Database**: `tag = 'won'`
 
 ### 6. **Lost** (`lost`)
+
 - **Description**: Did not win the contract
 - **Use Case**: Response was submitted but not selected, or deadline passed
 - **Database**: `tag = 'lost'`
 
 ### 7. **Deleted** (`deleted`)
-- **Description**: AO is marked for exclusion
+
+- **Description**: AO is marked for exclusion (final state)
 - **Use Cases**:
   - User manually discards an AO
   - Scheduler automatically marks expired "new" AOs
 - **Characteristics**:
-  - Can still be recovered by changing tag
-  - Can be filtered out from views
+  - Final state - cannot be changed or recovered
+  - Filtered out from active views
 - **Database**: `tag = 'deleted'`, `discarded = 1`
 
 ---
@@ -165,19 +131,18 @@ stateDiagram-v2
 
 ### Automatic Transitions
 
-| From State | To State | Trigger | Frequency | Component |
-|------------|----------|---------|-----------|-----------|
-| **New** | **Deleted** | AO deadline (`datelimitereponse`) has passed | Every hour | Expiration Scheduler |
+| From State | To State    | Trigger                                      | Frequency  | Component            |
+| ---------- | ----------- | -------------------------------------------- | ---------- | -------------------- |
+| **New**    | **Deleted** | AO deadline (`datelimitereponse`) has passed | Every hour | Expiration Scheduler |
 
 ### Manual Transitions (User Actions)
 
-| From State | To State | Action | API Endpoint | Method |
-|------------|----------|--------|--------------|--------|
-| **New** | Any tracked state | Set tag/status | `/api/ao/:idweb/tag` or `/status` | POST |
-| **New** | **Deleted** | Discard | `/api/ao/:idweb/discard` | POST |
-| Any tracked state | Any other tracked state | Change tag/status | `/api/ao/:idweb/tag` or `/status` | POST |
-| Any tracked state | **New** | Reset/remove tracking | `/api/ao/:idweb` | DELETE |
-| Any tracked state | **Deleted** | Discard | `/api/ao/:idweb/discard` | POST |
+| From State        | To State                | Action            | API Endpoint                      | Method |
+| ----------------- | ----------------------- | ----------------- | --------------------------------- | ------ |
+| **New**           | Any tracked state       | Set tag/status    | `/api/ao/:idweb/tag` or `/status` | POST   |
+| **New**           | **Deleted**             | Discard           | `/api/ao/:idweb/discard`          | POST   |
+| Any tracked state | Any other tracked state | Change tag/status | `/api/ao/:idweb/tag` or `/status` | POST   |
+| Any tracked state | **Deleted**             | Discard (final)   | `/api/ao/:idweb/discard`          | POST   |
 
 ---
 
@@ -297,7 +262,7 @@ sequenceDiagram
     UI->>User: Show success message
 ```
 
-### Workflow 4: Recovering a Deleted AO
+### Workflow 4: Discarding an AO (Final Action)
 
 ```mermaid
 sequenceDiagram
@@ -306,19 +271,17 @@ sequenceDiagram
     participant API as Backend API
     participant DB as Database
 
-    User->>UI: Views "Deleted" list
-    UI->>API: GET /api/ao/by-tag/deleted
-    API->>DB: SELECT WHERE tag='deleted'
-    DB->>API: Return deleted AOs
-    API->>UI: Return list
-    UI->>User: Display deleted AOs
+    Note over User,DB: AO in any tracked state
 
-    User->>UI: Clicks "Recover" → "In Progress"
-    UI->>API: POST /api/ao/{id}/tag<br/>{tag: "in_progress"}
-    API->>DB: UPDATE ao_tracking<br/>SET tag='in_progress',<br/>discarded=0
+    User->>UI: Clicks "Discard" button
+    UI->>API: POST /api/ao/{id}/discard<br/>{record: {...}}
+    API->>DB: UPDATE ao_tracking<br/>SET tag='deleted', discarded=1
     DB->>API: Success
     API->>UI: Return updated tracking
-    UI->>User: Move to "In Progress" list
+    UI->>User: Remove from current list
+    UI->>User: Show "AO discarded" message
+
+    Note over User,DB: AO is now in final discarded state
 ```
 
 ---
@@ -326,66 +289,86 @@ sequenceDiagram
 ## API Reference
 
 ### Fetch New (Untracked) AOs
+
 ```
 GET /api/ao/new/list?limit=20&offset=0
 ```
+
 Returns AOs from BOAMP that don't have tracking entries.
 
 ### Get AO Tracking Info
+
 ```
 GET /api/ao/:idweb
 ```
+
 Returns tracking information for a specific AO.
 
 ### Set AO Tag
+
 ```
 POST /api/ao/:idweb/tag
 Body: { "tag": "in_progress", "record": {...} }
 ```
+
 Sets or updates the tag for an AO.
 
 ### Set AO Status
+
 ```
 POST /api/ao/:idweb/status
 Body: { "status": "won", "record": {...} }
 ```
+
 Sets or updates the status for an AO (alias for tag).
 
 ### Discard AO (Mark as Deleted)
+
 ```
 POST /api/ao/:idweb/discard
 Body: { "record": {...} }
 ```
+
 Marks an AO as deleted (sets tag='deleted', discarded=1).
 
 ### Remove Tracking (Reset to New)
+
 ```
 DELETE /api/ao/:idweb
 ```
+
 Deletes the tracking entry, effectively resetting the AO to "new" state.
 
 ### Get AOs by Tag
+
 ```
 GET /api/ao/by-tag/:tag
 ```
+
 Returns all AOs with a specific tag (in_progress, analyzing, won, etc.).
 
 ### Get All Tracked AOs
+
 ```
 GET /api/ao/all
 ```
+
 Returns all AOs that have tracking entries.
 
 ### Get Deleted AOs with Future Deadlines
+
 ```
 GET /api/ao/deleted/future
 ```
+
 Returns deleted AOs where datelimitereponse is still in the future.
 
 ### Manually Trigger Expiration Job
+
 ```
 POST /api/ao/jobs/expire
 ```
+
 Manually runs the expiration scheduler (useful for testing).
 
 ---
@@ -410,36 +393,42 @@ CREATE INDEX idx_discarded ON ao_tracking(discarded);
 
 ## Key Design Decisions
 
-### 1. **"New" is an Implicit State**
-- **Rationale**: Avoids database bloat by not storing every AO from BOAMP
-- **Implementation**: "New" AOs are those fetched from BOAMP API that don't have a tracking entry
-- **Trade-off**: Requires filtering on every request, but keeps database lean
+### 1. **"New" is Data Source, Not a State**
 
-### 2. **Soft Delete Pattern**
-- **Rationale**: Allows recovery of accidentally deleted/discarded AOs
-- **Implementation**: "Deleted" is just another tag; records remain in database
-- **Benefits**: Audit trail, undo capability, historical tracking
+- **Rationale**: AOs come from external BOAMP API, not internal state management
+- **Implementation**: "New" AOs are fetched dynamically and filtered against tracking database
+- **Trade-off**: Requires API calls, but avoids storing all BOAMP data
 
-### 3. **Automatic Expiration**
-- **Rationale**: Keeps "new" list clean and relevant
-- **Implementation**: Hourly scheduler marks expired untracked AOs as deleted
-- **Benefits**: Users don't see stale opportunities, reduces manual cleanup
+### 2. **Separate Tracking State Machine**
 
-### 4. **Full Record Caching**
+- **Rationale**: Clear separation between data source, active tracking, and archived storage
+- **Implementation**: State machine only governs tracked AOs (analyzing → in_progress → won/lost/no_go)
+- **Benefits**: Simpler state logic, clearer transitions, easier to validate
+
+### 3. **Discarded Storage as Exit Point**
+
+- **Rationale**: Discarded AOs are moved out of active tracking system
+- **Implementation**: `tag = 'deleted'` effectively moves AO to separate storage space
+- **Benefits**: Clean separation, no mixing of active and archived states
+
+### 4. **Full Record Caching in Tracking**
+
 - **Rationale**: Reduces API calls to BOAMP for tracked AOs
 - **Implementation**: `record_data` field stores complete BOAMP record as JSON
 - **Benefits**: Faster load times, works if BOAMP API is down, historical data preservation
 
-### 5. **Tag-Based State Machine**
-- **Rationale**: Simple, flexible state management
-- **Implementation**: Single `tag` column with CHECK constraint
-- **Benefits**: Easy to query, easy to extend, easy to understand
+### 5. **Entrance/Exit Pattern**
+
+- **Rationale**: Clear data flow from source → tracking → storage
+- **Implementation**: BOAMP API → New → Tracking States → Discarded Storage
+- **Benefits**: Easy to understand, easy to maintain, clear boundaries
 
 ---
 
 ## Configuration
 
 ### Scheduler Interval
+
 Edit `server/server.js` line 52 to change the expiration job frequency:
 
 ```javascript
@@ -451,7 +440,9 @@ const expireAOsInterval = scheduleExpireAOs(1800000);
 ```
 
 ### BOAMP API Filters
+
 Edit the descripteur codes in:
+
 - `server/routes/ao.js` line 53
 - `server/jobs/expireAOs.js` (descripteurCodes array)
 
@@ -464,13 +455,14 @@ Current filters: `163, 186, 183`
 The expiration scheduler logs detailed information:
 
 ```
-[2025-10-07T12:00:00.000Z] Starting AO expiration job...
-  - Fetched 250 AOs from BOAMP API
-  - Found 45 tracked AOs in database
-  - Identified 205 new (untracked) AOs
-  - Found 12 expired AOs to mark as deleted
-  - Successfully marked 12 AOs as deleted
-[2025-10-07T12:00:01.234Z] AO expiration job completed in 1234ms
+[TIMESTAMP] Starting AO expiration job...
+  - Checking 5 tracked AOs with past deadlines
+  - ✓ Expired AO: IDWEB789 (deadline: 2024-09-15, status: analyzing)
+  - ↻ Skipped AO: IDWEB101 (already won)
+  - ↻ Skipped AO: IDWEB112 (blacklisted)
+[TIMESTAMP] AO expiration job completed in 1234ms
+  - Expired: 1 AO
+  - Skipped: 4 AOs
 ```
 
 View logs in server console or redirect to a log file:
@@ -487,16 +479,19 @@ node server.js 2>&1 | tee boamp-server.log
 ### Manual Testing
 
 1. **Test expiration job manually:**
+
    ```bash
    curl -X POST http://localhost:3001/api/ao/jobs/expire
    ```
 
 2. **Check new AOs:**
+
    ```bash
    curl http://localhost:3001/api/ao/new/list?limit=10
    ```
 
 3. **Set an AO tag:**
+
    ```bash
    curl -X POST http://localhost:3001/api/ao/SOME_IDWEB/tag \
      -H "Content-Type: application/json" \
@@ -524,24 +519,29 @@ node server.js 2>&1 | tee boamp-server.log
 ### Potential Improvements
 
 1. **State Transition Validation**
+
    - Define allowed transitions (e.g., can't go from "won" to "lost" directly)
    - Add validation logic in API layer
 
 2. **Transition History**
+
    - Add `ao_tracking_history` table to track all state changes
    - Enable audit trail and analytics
 
 3. **Notification System**
+
    - Alert users before deadlines
    - Notify on automatic expiration
    - Email reminders for AOs "in progress"
 
 4. **Advanced Scheduler**
+
    - Different intervals for different times of day
    - Configurable via API/UI instead of code
    - Multiple scheduled jobs (reminders, archiving, etc.)
 
 5. **Bulk Operations**
+
    - Bulk state changes (select multiple, change tag)
    - Bulk import/export
    - Batch processing API
@@ -558,20 +558,24 @@ node server.js 2>&1 | tee boamp-server.log
 ### Common Issues
 
 **Issue**: New AOs not appearing in list
+
 - **Check**: BOAMP API connectivity
 - **Check**: Descripteur filter settings
 - **Check**: Date filter (are all AOs expired?)
 
 **Issue**: Scheduler not running
+
 - **Check**: Server logs for startup message
 - **Check**: No errors in expiration job logs
 - **Restart**: Server to reinitialize scheduler
 
 **Issue**: AO appears in both "new" and tracked list
+
 - **Check**: Database query logic in `/api/ao/new/list`
 - **Check**: Tracking entry exists with `tag IS NOT NULL`
 
 **Issue**: Can't change AO state
+
 - **Check**: Valid tag value
 - **Check**: API endpoint receiving POST request
 - **Check**: Database write permissions
@@ -587,5 +591,4 @@ node server.js 2>&1 | tee boamp-server.log
 
 ---
 
-**Last Updated**: 2025-10-07
 **Version**: 1.0.0

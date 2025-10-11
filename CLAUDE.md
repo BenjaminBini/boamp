@@ -9,11 +9,13 @@ BOAMP Viewer is a full-stack React application for tracking French public procur
 ## Architecture Overview
 
 ### Full-Stack Structure
+
 - **Frontend**: React 18 + TypeScript + Tailwind CSS (Vite dev server on :5173)
 - **Backend**: Express.js + SQLite REST API (port 3001)
 - **Data Integration**: BOAMP OpenDataSoft API with local tracking overlay
 
 ### Key Data Flow
+
 1. Frontend fetches BOAMP records from external API (filtered by descripteur codes 163/186/183)
 2. User interactions (tagging, status changes) persist through local tracking API
 3. SQLite database stores AO status/tags without duplicating BOAMP data
@@ -22,12 +24,14 @@ BOAMP Viewer is a full-stack React application for tracking French public procur
 ## Technology Stack
 
 ### Frontend
+
 - **React 18+** with TypeScript and hooks
 - **Vite** for build tooling and dev server
 - **Tailwind CSS** for utility-first styling
 - **Framer Motion** for smooth animations
 
 ### Backend
+
 - **Express.js** web framework
 - **SQLite3** embedded database
 - **CORS** and body parsing middleware
@@ -36,6 +40,7 @@ BOAMP Viewer is a full-stack React application for tracking French public procur
 ## Development Commands
 
 ### Setup
+
 ```bash
 # Frontend dependencies
 npm install
@@ -45,6 +50,7 @@ cd server && npm install
 ```
 
 ### Development
+
 ```bash
 # Option 1: Run separately
 npm run dev                    # Frontend (Vite dev server on :5173)
@@ -55,6 +61,7 @@ npm run dev & cd server && npm run dev
 ```
 
 ### Other Commands
+
 ```bash
 npm run build                  # Build frontend for production
 npm run preview               # Preview production build
@@ -65,11 +72,13 @@ cd server && npm run test:sync # Test BOAMP sync functionality
 ## API Integration
 
 ### External BOAMP API
+
 - **Base URL**: `https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records`
 - **Documentation**: https://boamp-datadila.opendatasoft.com/explore/dataset/boamp/api/
 - **Query Language**: ODSQL (OpenDataSoft Query Language)
 
 ### Internal Tracking API
+
 - **Base URL**: `http://localhost:3001/api`
 - **Key Endpoints**:
   - `GET /ao/:idweb` - Get tracking info for an AO
@@ -78,12 +87,14 @@ cd server && npm run test:sync # Test BOAMP sync functionality
   - `GET /ao/status/:tag` - Get all AOs with specific tag
 
 ### Key API Parameters (External)
+
 - `where`: ODSQL filter expression (e.g., `descripteur_code:(163 OR 186 OR 183)`)
 - `limit`: Number of records per request (default: 20)
 - `offset`: Pagination offset
 - `order_by`: Sort field (e.g., `datelimitereponse DESC`)
 
 ### Filtering Requirements
+
 1. **Descripteur Code Filter**: Only show AOs with descripteur_code containing 163, 186, or 183
    - ODSQL syntax: `descripteur_code:(163 OR 186 OR 183)`
 2. **Date Filtering**: Multi-dimensional by publication and response dates
@@ -93,6 +104,7 @@ cd server && npm run test:sync # Test BOAMP sync functionality
 ## Architecture
 
 ### Component Structure
+
 - **App Component**: Main container with tag-based state management (separate arrays per status)
 - **GridCard Component**: Modern card-based display with expand/collapse functionality
 - **Action Buttons**: Individual components for each status transition (AnalyzeButton, etc.)
@@ -100,6 +112,7 @@ cd server && npm run test:sync # Test BOAMP sync functionality
 - **ColumnContainer Component**: Kanban-style layout for organizing AOs by status
 
 ### State Management Pattern
+
 ```tsx
 // App.tsx organizes records by tag, not a single filtered array
 const [newRecords, setNewRecords] = useState<BOAMPRecord[]>([]);
@@ -109,6 +122,7 @@ const [inProgressRecords, setInProgressRecords] = useState<BOAMPRecord[]>([]);
 ```
 
 ### Data Flow
+
 1. Fetch AOs from external BOAMP API with ODSQL filters
 2. Check local tracking API for existing status/tags
 3. Organize records into appropriate state arrays based on tags
@@ -116,11 +130,12 @@ const [inProgressRecords, setInProgressRecords] = useState<BOAMPRecord[]>([]);
 5. State updates trigger UI reorganization
 
 ### Database Schema
+
 ```sql
 CREATE TABLE ao_tracking (
   idweb TEXT PRIMARY KEY,           -- BOAMP record ID
   tag TEXT CHECK(tag IN (...)),     -- Status enum
-  discarded INTEGER DEFAULT 0,     -- Soft delete flag  
+  discarded INTEGER DEFAULT 0,     -- Soft delete flag
   record_data TEXT,                -- Full BOAMP JSON record
   created_at DATETIME,
   updated_at DATETIME
@@ -130,12 +145,14 @@ CREATE TABLE ao_tracking (
 ## Development Patterns
 
 ### TypeScript Conventions
+
 - **BOAMPRecord**: External API record structure (`src/types/boamp.ts`)
 - **AOTracking**: Internal tracking data structure (`src/services/trackingApi.ts`)
 - **AOTag**: Union type for status values (`'new' | 'analyzing' | 'in_progress' | 'won' | 'lost' | 'no_go'`)
 - Always include both BOAMP record and tracking info in components
 
 ### UI Patterns
+
 - **Expandable Content**: Use Framer Motion for height animations
 - **Status Colors**: Centralized in `src/utils/statusColors.ts`
 - **Date Handling**: Separate utilities for publication vs response dates
@@ -144,6 +161,7 @@ CREATE TABLE ao_tracking (
 ### Code Patterns
 
 #### Adding New Status/Tag
+
 1. Update `AOTag` type in `src/services/trackingApi.ts`
 2. Add database constraint in `server/db.js`
 3. Create action button component in `src/components/ao/`
@@ -151,18 +169,21 @@ CREATE TABLE ao_tracking (
 5. Update filter bar and status colors
 
 #### Component Expansion
+
 - Use `framer-motion` for smooth height transitions
 - Track expansion state with `useState`
 - Use `ResizeObserver` for dynamic height measurement
 - Apply proper ARIA attributes for accessibility
 
 #### API Error Handling
+
 - Always handle API errors gracefully
 - Show loading states during data fetches
 - Use Toast component for user feedback
 - Validate API responses before rendering
 
 ### Background Jobs
+
 - Located in `server/jobs/` directory
 - Use ES modules (`import/export`)
 - Scheduled with `setInterval` in `server.js`
@@ -181,13 +202,13 @@ CREATE TABLE ao_tracking (
 
 ```javascript
 // Filter by descripteur codes
-"descripteur_code:(163 OR 186 OR 183)"
+"descripteur_code:(163 OR 186 OR 183)";
 
 // Date range filtering
-"dateparution >= '2024-01-01' AND datelimitereponse >= now()"
+"dateparution >= '2024-01-01' AND datelimitereponse >= now()";
 
 // Combined filters
-"descripteur_code:(163 OR 186 OR 183) AND datelimitereponse >= now()"
+"descripteur_code:(163 OR 186 OR 183) AND datelimitereponse >= now()";
 ```
 
 Remember: This is a stateful application - user actions persist data locally, not just filter external content.

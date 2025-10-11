@@ -8,6 +8,7 @@ import FieldRow from "../ui/FieldRow";
 import JsonTooltip from "../ui/JsonTooltip";
 import SectionDivider from "../ui/SectionDivider";
 import { formatDate } from "../../utils/dateUtils";
+import { getStatusColors } from "../../utils/statusColors";
 
 interface GridCardProps {
   record: BOAMPRecord;
@@ -61,7 +62,7 @@ export default function GridCard({
 
   // Map status to readable label
   const statusLabels: Record<AOTag, string> = {
-    new: "Nouveau",
+    new: "New",
     analyzing: "Analyse",
     in_progress: "En cours",
     no_go: "No go",
@@ -69,12 +70,21 @@ export default function GridCard({
     won: "Gagné",
   };
 
+  // Get colors for the current status
+  const colors = getStatusColors(status || null);
+
   return (
     <div
       className="relative p-6 transition-all duration-300 border rounded-lg cursor-pointer group bg-neutral-900 border-neutral-800 hover:border-primary-500/50"
       onClick={() => setIsExpanded(!isExpanded)}
     >
-      <Badge>{status ? statusLabels[status] : "N/A"}</Badge>
+      <Badge
+        textColor={colors.badge}
+        borderColor={colors.badgeBorder}
+        bgColor={colors.badgeBg}
+      >
+        {status ? statusLabels[status] : "N/A"}
+      </Badge>
 
       {/* Header with title */}
       <div className="mb-4">

@@ -14,7 +14,7 @@ App.tsx (Main Container)
         │    ├── SectionTitle ("Nouveaux AOs")
         │    └── GridCard[] (with AnalyzeButton)
         │
-        ├── Analyzing Column  
+        ├── Analyzing Column
         │    ├── SectionTitle ("En analyse")
         │    └── GridCard[] (with InProgressButton)
         │
@@ -31,6 +31,7 @@ App.tsx (Main Container)
 ## Core Components
 
 ### App.tsx (Main Container)
+
 - **State Management**: Tag-based organization with separate arrays per status
 - **Data Flow**: Fetches from BOAMP API, checks tracking API, organizes by tags
 - **Layout**: Responsive kanban-style layout with filtering
@@ -43,6 +44,7 @@ App.tsx (Main Container)
   ```
 
 ### GridCard.tsx (Record Display)
+
 - **Purpose**: Modern card-based display for individual AO records
 - **Features**:
   - Expandable content with Framer Motion animations
@@ -51,7 +53,7 @@ App.tsx (Main Container)
   - JSON tooltip for debugging
 - **Props**:
   - `record: BOAMPRecord` - The AO data
-  - `status?: AOTag` - Current tracking status  
+  - `status?: AOTag` - Current tracking status
   - `renderActions?: (record) => ReactNode` - Action buttons to render
 - **Expansion**: Uses ResizeObserver for dynamic height measurement
 
@@ -60,26 +62,31 @@ App.tsx (Main Container)
 Each status transition has its own component for clear separation of concerns:
 
 **AnalyzeButton.tsx**
+
 - **Purpose**: Move AO from "new" to "analyzing" status
 - **Styling**: Blue button with analysis icon
 - **API Call**: `setAOStatus(idweb, 'analyzing', record)`
 
-**InProgressButton.tsx** 
+**InProgressButton.tsx**
+
 - **Purpose**: Move AO from "analyzing" to "in_progress" status
 - **Styling**: Orange button with progress icon
 - **API Call**: `setAOStatus(idweb, 'in_progress', record)`
 
 **WonButton.tsx / LostButton.tsx / NoGoButton.tsx**
+
 - **Purpose**: Move AO to final status (won/lost/no_go)
 - **Styling**: Green/Red/Gray buttons respectively
 - **API Call**: `setAOStatus(idweb, status, record)`
 
 **RemoveTagButton.tsx**
+
 - **Purpose**: Remove status/tag, return AO to untagged state
 - **Styling**: Minimal X button
 - **API Call**: `removeAOTag(idweb)`
 
 **DeleteButton.tsx**
+
 - **Purpose**: Soft delete (discard) an AO
 - **Styling**: Red delete button with confirmation
 - **API Call**: `discardAO(idweb, record)`
@@ -87,6 +94,7 @@ Each status transition has its own component for clear separation of concerns:
 ### UI Components
 
 **FilterBar.tsx**
+
 - **Purpose**: Multi-dimensional filtering interface
 - **Features**:
   - Publication date filter (today, yesterday, last week, etc.)
@@ -97,15 +105,18 @@ Each status transition has its own component for clear separation of concerns:
 - **Layout**: Multiple FilterRow components
 
 **Badge.tsx**
+
 - **Purpose**: Status indicators with consistent styling
 - **Variants**: Color-coded based on status (new, analyzing, etc.)
 - **Props**: `variant: string`, `children: ReactNode`
 
 **LoadingSpinner.tsx**
+
 - **Purpose**: Loading states throughout the application
 - **Styling**: Spinning icon with consistent sizing
 
 **Toast.tsx**
+
 - **Purpose**: User feedback for actions (success/error notifications)
 - **Features**: Auto-dismiss, positioned fixed
 - **Usage**: Triggered after API operations
@@ -113,16 +124,19 @@ Each status transition has its own component for clear separation of concerns:
 ### Layout Components
 
 **ColumnContainer.tsx**
+
 - **Purpose**: Kanban-style layout for organizing AOs by status
 - **Features**: Responsive grid with columns for each status
 - **Layout**: CSS Grid with auto-fitting columns
 - **Props**: `children: ReactNode`
 
 **Header.tsx / Footer.tsx**
+
 - **Purpose**: Application header and footer
 - **Content**: Branding, navigation, meta information
 
 **FilterBanner.tsx**
+
 - **Purpose**: Display active filters at top of interface
 - **Features**: Shows which filters are currently applied
 - **Styling**: Dismissible banner with filter summary
@@ -130,6 +144,7 @@ Each status transition has its own component for clear separation of concerns:
 ### Services
 
 **trackingApi.ts**
+
 - **Purpose**: Backend API client for AO tracking operations
 - **Key Functions**:
   - `getAOTracking(idweb)` - Get tracking info for an AO
@@ -142,6 +157,7 @@ Each status transition has its own component for clear separation of concerns:
 ### Utilities
 
 **dateFilters.ts**
+
 - **Purpose**: Date filtering logic for publication and response dates
 - **Functions**:
   - `matchesPublicationDateFilter()` - Check if date matches filter
@@ -152,16 +168,19 @@ Each status transition has its own component for clear separation of concerns:
   - `calculateResponseDateCounts()` - Count records per date filter
 
 **statusColors.ts**
+
 - **Purpose**: Color mapping for different AO statuses
 - **Usage**: Consistent color coding across badges and UI elements
 
 **dateUtils.ts**
+
 - **Purpose**: Date formatting and manipulation utilities
 - **Functions**: `formatDate()`, `isDateInPast()`, etc.
 
 ### Types
 
 **boamp.ts**
+
 - **BOAMPRecord**: Individual AO record structure from external API
 - **BOAMPApiResponse**: API response wrapper with total_count and results
 - **BOAMPError**: Error structure for API failures
@@ -194,12 +213,13 @@ UI updates: record moves from "new" column to "analyzing" column
 ## State Management Pattern
 
 ### Tag-Based Organization
+
 Instead of filtering a single array, the app maintains separate arrays for each status:
 
 ```tsx
 // Not this (single array with filtering)
 const [records, setRecords] = useState<BOAMPRecord[]>([]);
-const filteredRecords = records.filter(r => r.status === 'analyzing');
+const filteredRecords = records.filter((r) => r.status === "analyzing");
 
 // But this (separate arrays by tag)
 const [newRecords, setNewRecords] = useState<BOAMPRecord[]>([]);
@@ -207,6 +227,7 @@ const [analyzingRecords, setAnalyzingRecords] = useState<BOAMPRecord[]>([]);
 ```
 
 This approach enables:
+
 - Immediate UI updates without re-filtering
 - Clear separation of concerns
 - Kanban-style visual organization
@@ -215,12 +236,14 @@ This approach enables:
 ## Styling & Animation
 
 ### Tailwind CSS Conventions
+
 - **Color Palette**: Blue for primary actions, grays for neutrals
 - **Status Colors**: Green (won), red (lost), blue (in_progress), gray (no_go)
 - **Responsive Design**: Mobile-first with breakpoints
 - **Spacing**: Consistent spacing scale using Tailwind utilities
 
 ### Framer Motion Animations
+
 - **GridCard Expansion**: Smooth height animations using `animate` prop
 - **Enter/Exit**: Cards animate in/out when moving between columns
 - **Configuration**:
@@ -232,6 +255,7 @@ This approach enables:
 ### Component Patterns
 
 #### Expandable Content
+
 ```tsx
 const [isExpanded, setIsExpanded] = useState(false);
 const [height, setHeight] = useState<number | undefined>(0);
@@ -245,6 +269,7 @@ useEffect(() => {
 ```
 
 #### Action Button Pattern
+
 ```tsx
 interface ActionButtonProps {
   record: BOAMPRecord;
@@ -254,7 +279,7 @@ interface ActionButtonProps {
 
 const AnalyzeButton = ({ record, onSuccess }: ActionButtonProps) => {
   const handleClick = async () => {
-    await setAOStatus(record.idweb, 'analyzing', record);
+    await setAOStatus(record.idweb, "analyzing", record);
     onSuccess?.();
   };
   // ...
@@ -264,12 +289,14 @@ const AnalyzeButton = ({ record, onSuccess }: ActionButtonProps) => {
 ## Error Handling
 
 ### API Error Handling
+
 - Try-catch blocks around all API calls
 - Toast notifications for user feedback
 - Graceful degradation when backend unavailable
 - Retry mechanisms for transient failures
 
 ### Loading States
+
 - Individual button loading states during API calls
 - Global loading spinner for initial data fetch
 - Skeleton states for better perceived performance

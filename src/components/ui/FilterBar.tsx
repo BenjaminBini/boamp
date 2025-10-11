@@ -1,6 +1,6 @@
-import FilterRow from "./FilterRow";
-import FilterButton from "./FilterButton";
 import StatusFlowFilter from "./StatusFlowFilter";
+import CompactDateSelector from "./CompactDateSelector";
+import type { RelativeDateRange } from "../../types/dateRange";
 
 export type PublicationDateFilter =
   | "today"
@@ -54,23 +54,41 @@ export default function FilterBar({
   onStatusChange,
   counts,
 }: FilterBarProps) {
-  const publicationDateOptions: Array<{ id: PublicationDateFilter; label: string }> = [
-    { id: "all", label: "Tout" },
-    { id: "today", label: "Aujourd'hui" },
-    { id: "yesterday", label: "Hier" },
-    { id: "lastWeek", label: "Moins d'une semaine" },
-    { id: "lastMonth", label: "Moins d'un mois" },
-    { id: "lastYear", label: "Moins d'un an" },
-  ];
+  // Convert RelativeDateRange to filter types
+  const handleDateRangeChange = (pubRange: RelativeDateRange, respRange: RelativeDateRange) => {
+    // Map publication range to PublicationDateFilter
+    const pubFilter = mapToPublicationFilter(pubRange);
+    if (pubFilter) {
+      onPublicationDateChange(pubFilter);
+    }
 
-  const responseDateOptions: Array<{ id: ResponseDateFilter; label: string }> = [
-    { id: "all", label: "Tout" },
-    { id: "today", label: "Aujourd'hui" },
-    { id: "tomorrow", label: "Demain" },
-    { id: "nextWeek", label: "Moins d'une semaine" },
-    { id: "nextMonth", label: "Moins d'un mois" },
-    { id: "nextYear", label: "Moins d'un an" },
-  ];
+    // Map response range to ResponseDateFilter
+    const respFilter = mapToResponseFilter(respRange);
+    if (respFilter) {
+      onResponseDateChange(respFilter);
+    }
+  };
+
+  // Helper functions to map between types
+  const mapToPublicationFilter = (range: RelativeDateRange): PublicationDateFilter => {
+    if (range.type === 'all') return 'all';
+    if (range.value === 0) return 'today';
+    if (range.value === 1) return 'yesterday';
+    if (range.value === 7) return 'lastWeek';
+    if (range.value === 30) return 'lastMonth';
+    if (range.value >= 90) return 'lastYear';
+    return 'all';
+  };
+
+  const mapToResponseFilter = (range: RelativeDateRange): ResponseDateFilter => {
+    if (range.type === 'all') return 'all';
+    if (range.value === 0) return 'today';
+    if (range.value === 1) return 'tomorrow';
+    if (range.value === 7) return 'nextWeek';
+    if (range.value === 30) return 'nextMonth';
+    if (range.value >= 90) return 'nextYear';
+    return 'all';
+  };
 
   return (
     <div className="w-full">
@@ -86,37 +104,13 @@ export default function FilterBar({
           />
         </section>
 
-        {/* Right Column: Date Filters (Stacked Vertically) */}
-        <section className="space-y-6" aria-label="Date filters">
-          {/* Publication Date Filter */}
-          <div>
-            <FilterRow label="Date de publication:">
-              {publicationDateOptions.map((option) => (
-                <FilterButton
-                  key={option.id}
-                  label={option.label}
-                  count={counts.publicationDate[option.id]}
-                  isActive={publicationDate === option.id}
-                  onClick={() => onPublicationDateChange(option.id)}
-                />
-              ))}
-            </FilterRow>
-          </div>
-
-          {/* Response Date Filter */}
-          <div>
-            <FilterRow label="Date de réponse:">
-              {responseDateOptions.map((option) => (
-                <FilterButton
-                  key={option.id}
-                  label={option.label}
-                  count={counts.responseDate[option.id]}
-                  isActive={responseDate === option.id}
-                  onClick={() => onResponseDateChange(option.id)}
-                />
-              ))}
-            </FilterRow>
-          </div>
+        {/* Right Column: Date Filters (Compact Selector) */}
+        <section aria-label="Date filters">
+          <CompactDateSelector
+            onRangeChange={handleDateRangeChange}
+            defaultPubRange={{ type: 'days', value: 30 }}
+            defaultRespRange={{ type: 'days', value: 90 }}
+          />
         </section>
       </div>
     </div>

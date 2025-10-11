@@ -14,12 +14,12 @@ export interface StatusColors {
  */
 export const STATUS_COLORS: Record<AOTag, StatusColors> = {
   new: {
-    border: "border-blue-800/50",
-    borderHover: "hover:border-blue-500/50",
-    badge: "text-blue-400",
+    border: "border-green-800/50",
+    borderHover: "hover:border-green-500/50",
+    badge: "text-green-400",
     badgeBg: "bg-neutral-950",
-    badgeBorder: "border-blue-500",
-    accent: "text-blue-400",
+    badgeBorder: "border-green-500",
+    accent: "text-green-400",
   },
   analyzing: {
     border: "border-yellow-800/50",
@@ -54,12 +54,12 @@ export const STATUS_COLORS: Record<AOTag, StatusColors> = {
     accent: "text-red-400",
   },
   won: {
-    border: "border-green-800/50",
-    borderHover: "hover:border-green-500/50",
-    badge: "text-green-400",
+    border: "border-blue-800/50",
+    borderHover: "hover:border-blue-500/50",
+    badge: "text-blue-400",
     badgeBg: "bg-neutral-950",
-    badgeBorder: "border-green-500",
-    accent: "text-green-400",
+    badgeBorder: "border-blue-500",
+    accent: "text-blue-400",
   },
 };
 

@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { STATUS_COLORS } from "../../utils/statusColors";
 import type { StatusFilter } from "./FilterBar";
 
+// ============================================================================
+// TYPES
+// ============================================================================
+
 interface StatusFlowFilterProps {
   status: StatusFilter;
   onStatusChange: (value: StatusFilter) => void;
@@ -13,8 +17,8 @@ interface StatusNode {
   id: StatusFilter;
   label: string;
   icon: string;
-  row: number; // Which row (vertical position)
-  column: number; // Which column within row (for final outcomes)
+  row: number; // Vertical position in the grid
+  column: number; // Horizontal position in the grid (for branching)
 }
 
 interface NodePosition {
@@ -24,9 +28,200 @@ interface NodePosition {
   height: number;
 }
 
+interface PathEndpoints {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+}
+
+// ============================================================================
+// CONSTANTS
+// ============================================================================
+
+// SVG Path styling
+const CORNER_RADIUS = 10;
+const SHORT_DROP_DISTANCE = 15; // Distance before horizontal segment in orthogonal paths
+const ARROW_SIZE = 6;
+const ARROW_GAP = 4; // Gap between path end and arrow
+
+// Stroke styling
+const ACTIVE_STROKE_WIDTH = 2;
+const INACTIVE_STROKE_WIDTH = 1.5;
+const ACTIVE_OPACITY = 1;
+const INACTIVE_OPACITY = 1;
+// Colors
+const ACTIVE_COLOR = "#22c55e"; // green-500
+const INACTIVE_COLOR = "#6b7280"; // gray-500
+
+// Minimum horizontal distance to consider paths as "straight"
+const STRAIGHT_PATH_THRESHOLD = 1;
+
+// ============================================================================
+// DATA CONFIGURATION
+// ============================================================================
+
+// Define the flowchart nodes in a vertical layout (excluding "all")
+// Following lifecycle: New ↓ Analyzing ↓ (No Go | In Progress) ↓ Won/Lost
+const NODES: StatusNode[] = [
+  { id: "new", label: "Nouveau", icon: "★", row: 0, column: 1 },
+  { id: "analyzing", label: "Analyse", icon: "◆", row: 1, column: 1 },
+  { id: "in_progress", label: "En cours", icon: "▶", row: 2, column: 0 },
+  { id: "no_go", label: "No go", icon: "⊘", row: 2, column: 2 },
+  { id: "won", label: "Gagné", icon: "✓", row: 3, column: 0 },
+  { id: "lost", label: "Perdu", icon: "✗", row: 3, column: 1 },
+];
+
+// Define connections between nodes (following correct lifecycle)
+const CONNECTIONS: Array<{ from: StatusFilter; to: StatusFilter }> = [
+  { from: "new", to: "analyzing" },
+  { from: "analyzing", to: "in_progress" },
+  { from: "analyzing", to: "no_go" },
+  { from: "in_progress", to: "won" },
+  { from: "in_progress", to: "lost" },
+];
+
+// Define all valid paths through the state machine
+const STATUS_PATHS: Record<StatusFilter, StatusFilter[]> = {
+  all: [],
+  new: ["new"],
+  analyzing: ["new", "analyzing"],
+  no_go: ["new", "analyzing", "no_go"],
+  in_progress: ["new", "analyzing", "in_progress"],
+  won: ["new", "analyzing", "in_progress", "won"],
+  lost: ["new", "analyzing", "in_progress", "lost"],
+};
+
+// ============================================================================
+// PATH GENERATION HELPERS
+// ============================================================================
+
+/**
+ * Calculate path endpoints from node positions
+ * Paths always go from BOTTOM of source to TOP of target
+ */
+function calculatePathEndpoints(
+  fromPos: NodePosition,
+  toPos: NodePosition
+): PathEndpoints {
+  return {
+    startX: fromPos.x, // Center X of source node
+    startY: fromPos.y + fromPos.height / 2, // Bottom edge of source node
+    endX: toPos.x, // Center X of target node
+    endY: toPos.y - toPos.height / 2 - ARROW_SIZE - ARROW_GAP, // Top edge minus arrow
+  };
+}
+
+/**
+ * Generate a straight vertical path (for nodes in same column)
+ */
+function generateStraightPath(endpoints: PathEndpoints): string {
+  const { startX, startY, endX, endY } = endpoints;
+  return `M ${startX} ${startY} L ${endX} ${endY}`;
+}
+
+/**
+ * Generate an orthogonal path with rounded corners
+ * Path structure: vertical down → horizontal across → vertical down
+ *
+ * @param endpoints - Start and end coordinates
+ * @param direction - 'left' or 'right' horizontal direction
+ */
+function generateOrthogonalPath(
+  endpoints: PathEndpoints,
+  direction: "left" | "right"
+): string {
+  const { startX, startY, endX, endY } = endpoints;
+
+  // Position horizontal segment close to source for cleaner appearance
+  const midY = startY + SHORT_DROP_DISTANCE;
+  const verticalBeforeCorner = midY - CORNER_RADIUS;
+
+  // Calculate horizontal segment endpoints based on direction
+  const horizontalStart =
+    direction === "right" ? startX + CORNER_RADIUS : startX - CORNER_RADIUS;
+  const horizontalEnd =
+    direction === "right" ? endX - CORNER_RADIUS : endX + CORNER_RADIUS;
+
+  // Build path with rounded corners using quadratic bezier curves (Q)
+  // Format: M start L vertical Q corner L horizontal Q corner L vertical
+  return `
+    M ${startX} ${startY}
+    L ${startX} ${verticalBeforeCorner}
+    Q ${startX} ${midY} ${horizontalStart} ${midY}
+    L ${horizontalEnd} ${midY}
+    Q ${endX} ${midY} ${endX} ${midY + CORNER_RADIUS}
+    L ${endX} ${endY}
+  `
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Generate SVG path based on node positions
+ * Returns straight path for aligned nodes, orthogonal for offset nodes
+ */
+function generateConnectionPath(
+  fromPos: NodePosition,
+  toPos: NodePosition
+): string {
+  const endpoints = calculatePathEndpoints(fromPos, toPos);
+  const horizontalDistance = Math.abs(endpoints.endX - endpoints.startX);
+
+  // Use straight path if nodes are vertically aligned
+  if (horizontalDistance < STRAIGHT_PATH_THRESHOLD) {
+    return generateStraightPath(endpoints);
+  }
+
+  // Use orthogonal path with appropriate direction
+  const direction = endpoints.endX > endpoints.startX ? "right" : "left";
+  return generateOrthogonalPath(endpoints, direction);
+}
+
+/**
+ * Generate SVG path for a downward-pointing arrow
+ */
+function generateArrowPath(x: number, y: number): string {
+  return `M ${x} ${y + ARROW_SIZE + 2}
+          L ${x - ARROW_SIZE} ${y - ARROW_SIZE + 2}
+          L ${x + ARROW_SIZE} ${y - ARROW_SIZE + 2} Z`;
+}
+
+// ============================================================================
+// PATH ACTIVATION HELPERS
+// ============================================================================
+
+/**
+ * Check if a node is on the active path based on current status filter
+ */
+function isNodeOnActivePath(
+  nodeId: StatusFilter,
+  status: StatusFilter
+): boolean {
+  if (status === "all") return false;
+  return STATUS_PATHS[status]?.includes(nodeId) || false;
+}
+
+/**
+ * Check if a connection between two nodes is active
+ */
+function isConnectionActive(
+  from: StatusFilter,
+  to: StatusFilter,
+  status: StatusFilter
+): boolean {
+  return isNodeOnActivePath(from, status) && isNodeOnActivePath(to, status);
+}
+
+// ============================================================================
+// COMPONENT
+// ============================================================================
+
 /**
  * StatusFlowFilter - Vertical state machine visualization for AO status filtering
- * Clean, compact vertical flowchart showing the AO lifecycle from top to bottom
+ *
+ * Displays a clean, compact vertical flowchart showing the AO lifecycle from top to bottom.
+ * Users can click nodes to filter AOs by status, with visual feedback showing the active path.
  */
 export default function StatusFlowFilter({
   status,
@@ -38,65 +233,20 @@ export default function StatusFlowFilter({
     Record<string, NodePosition>
   >({});
 
-  // Define the flowchart nodes in a vertical layout (excluding "all")
-  // Following correct lifecycle: New ↓ Analyzing ↓ (No Go | In Progress) ↓ Won/Lost
-  const nodes: StatusNode[] = [
-    { id: "new", label: "Nouveau", icon: "★", row: 0, column: 0 },
-    { id: "analyzing", label: "Analyse", icon: "◆", row: 1, column: 0 },
-    { id: "in_progress", label: "En cours", icon: "▶", row: 2, column: 0 },
-    { id: "no_go", label: "No go", icon: "⊘", row: 2, column: 1 },
-    { id: "won", label: "Gagné", icon: "✓", row: 3, column: 0 },
-    { id: "lost", label: "Perdu", icon: "✗", row: 3, column: 1 },
-  ];
-
-  // Define connections between nodes (following correct lifecycle)
-  const connections: Array<{ from: StatusFilter; to: StatusFilter }> = [
-    { from: "new", to: "analyzing" },
-    { from: "analyzing", to: "in_progress" },
-    { from: "analyzing", to: "no_go" },
-    { from: "in_progress", to: "won" },
-    { from: "no_go", to: "lost" },
-  ];
-
-  // Helper to check if a node is on the active path
-  const isOnActivePath = (nodeId: StatusFilter): boolean => {
-    if (status === "all") return false; // No nodes active when showing all
-    if (status === nodeId) return true;
-
-    // Define all valid paths through the state machine
-    const paths: Record<StatusFilter, StatusFilter[]> = {
-      all: [],
-      new: ["new"],
-      analyzing: ["new", "analyzing"],
-      no_go: ["new", "analyzing", "no_go"],
-      in_progress: ["new", "analyzing", "in_progress"],
-      won: ["new", "analyzing", "in_progress", "won"],
-      lost: ["new", "analyzing", "no_go", "lost"],
-    };
-
-    // Check if nodeId is in the path to the current status
-    return paths[status]?.includes(nodeId) || false;
-  };
-
-  // Helper to check if a connection is active
-  const isConnectionActive = (
-    from: StatusFilter,
-    to: StatusFilter
-  ): boolean => {
-    return isOnActivePath(from) && isOnActivePath(to);
-  };
-
-  // Measure node positions after render
+  // Measure and update node positions whenever layout changes
   useEffect(() => {
     if (!containerRef.current) return;
 
     const updatePositions = () => {
       const positions: Record<string, NodePosition> = {};
-      nodes.forEach((node) => {
+
+      NODES.forEach((node) => {
         const element = document.getElementById(`node-${node.id}`);
         if (element) {
           const rect = element.getBoundingClientRect();
           const containerRect = containerRef.current!.getBoundingClientRect();
+
+          // Calculate position relative to container
           positions[node.id] = {
             x: rect.left + rect.width / 2 - containerRect.left,
             y: rect.top + rect.height / 2 - containerRect.top,
@@ -105,6 +255,7 @@ export default function StatusFlowFilter({
           };
         }
       });
+
       setNodePositions(positions);
     };
 
@@ -123,100 +274,44 @@ export default function StatusFlowFilter({
       ref={containerRef}
       className="relative w-full p-6 overflow-hidden border rounded-lg bg-neutral-900 border-neutral-800"
     >
-      {/* SVG for connection lines - positioned absolutely behind nodes */}
+      {/* SVG layer for connection lines - positioned behind nodes */}
       {Object.keys(nodePositions).length > 0 && (
         <svg
           className="absolute inset-0 w-full h-full pointer-events-none"
           style={{ zIndex: 0 }}
         >
-          {connections.map(({ from, to }) => {
+          {CONNECTIONS.map(({ from, to }) => {
             const fromPos = nodePositions[from];
             const toPos = nodePositions[to];
 
             if (!fromPos || !toPos) return null;
 
-            const isActive = isConnectionActive(from, to);
+            const isActive = isConnectionActive(from, to, status);
+            const pathD = generateConnectionPath(fromPos, toPos);
 
-            // All connections start from BOTTOM of source node and end at TOP of target node
-            const startX = fromPos.x; // Center X of source node
-            const startY = fromPos.y + fromPos.height / 2; // Bottom edge of source node
-            const endX = toPos.x; // Center X of target node
-            const arrowSize = 6;
-            const endY = toPos.y - toPos.height / 2 - arrowSize - 4; // Top edge of target node (with gap for arrow)
-
-            const dx = Math.abs(endX - startX);
-            const dy = endY - startY;
-
-            let pathD: string;
-
-            // Corner radius for rounded turns
-            const cornerRadius = 15;
-
-            // Determine if we need horizontal offset
-            if (dx < 1) {
-              // Straight vertical connection (no horizontal offset)
-              pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
-            } else {
-              // Orthogonal path with rounded corners
-              // Path: vertical down → horizontal across → vertical down
-
-              // Position horizontal segment close to target (not source)
-              // This creates a long vertical segment from source, then short horizontal + vertical to target
-              const horizontalSegmentOffset = 30; // Distance above target for horizontal segment
-              const midY = endY - horizontalSegmentOffset; // Horizontal segment positioned near bottom
-
-              // Determine if we're going left or right
-              const goingRight = endX > startX;
-
-              // Calculate corner positions
-              const corner1Y = midY - cornerRadius; // End of first vertical segment
-              const corner2Y = midY + cornerRadius; // Start of second vertical segment
-
-              if (goingRight) {
-                // Path going right
-                pathD = `
-                  M ${startX} ${startY}
-                  L ${startX} ${corner1Y}
-                  Q ${startX} ${midY} ${startX + cornerRadius} ${midY}
-                  L ${endX - cornerRadius} ${midY}
-                  Q ${endX} ${midY} ${endX} ${corner2Y}
-                  L ${endX} ${endY}
-                `.trim();
-              } else {
-                // Path going left
-                pathD = `
-                  M ${startX} ${startY}
-                  L ${startX} ${corner1Y}
-                  Q ${startX} ${midY} ${startX - cornerRadius} ${midY}
-                  L ${endX + cornerRadius} ${midY}
-                  Q ${endX} ${midY} ${endX} ${corner2Y}
-                  L ${endX} ${endY}
-                `.trim();
-              }
-            }
-
-            // Arrow properties
-            const arrowColor = isActive ? "#22c55e" : "#6b7280";
-            const arrowOpacity = isActive ? "1" : "0.5";
+            // Calculate arrow position at end of path
+            const arrowX = toPos.x;
+            const arrowY = toPos.y - toPos.height / 2 - ARROW_SIZE - ARROW_GAP;
 
             return (
               <g key={`${from}-${to}`}>
                 {/* Connection path */}
                 <path
                   d={pathD}
-                  stroke={isActive ? "#22c55e" : "#6b7280"}
-                  strokeWidth={isActive ? "2" : "1.5"}
+                  stroke={isActive ? ACTIVE_COLOR : INACTIVE_COLOR}
+                  strokeWidth={
+                    isActive ? ACTIVE_STROKE_WIDTH : INACTIVE_STROKE_WIDTH
+                  }
                   fill="none"
-                  strokeDasharray={isActive ? "0" : "4 2"}
-                  opacity={isActive ? "1" : "0.4"}
+                  opacity={isActive ? ACTIVE_OPACITY : INACTIVE_OPACITY}
                   strokeLinecap="round"
                 />
 
-                {/* Downward-pointing triangle arrow (always points down) */}
+                {/* Downward-pointing arrow */}
                 <path
-                  d={`M ${endX} ${endY + arrowSize + 2} L ${endX - arrowSize} ${endY - arrowSize + 2} L ${endX + arrowSize} ${endY - arrowSize + 2} Z`}
-                  fill={arrowColor}
-                  opacity={arrowOpacity}
+                  d={generateArrowPath(arrowX, arrowY)}
+                  fill={isActive ? ACTIVE_COLOR : INACTIVE_COLOR}
+                  opacity={isActive ? ACTIVE_OPACITY : INACTIVE_OPACITY * 1.25}
                 />
               </g>
             );
@@ -224,7 +319,7 @@ export default function StatusFlowFilter({
         </svg>
       )}
 
-      {/* Clear filter button */}
+      {/* Clear filter button (top-right corner) */}
       <div className="absolute z-20 top-3 right-3">
         <button
           onClick={() => onStatusChange("all")}
@@ -234,7 +329,7 @@ export default function StatusFlowFilter({
             ${
               status === "all"
                 ? "bg-green-500/20 border-green-500 text-green-400"
-                : "bg-neutral-800 border-neutral-700 text-neutral-400 hover:border-neutral-600 hover:text-neutral-300"
+                : "bg-neutral-800 border-neutral-700 text-neutral-200 hover:border-neutral-600 hover:text-neutral-300"
             }
           `}
         >
@@ -245,78 +340,57 @@ export default function StatusFlowFilter({
         </button>
       </div>
 
-      {/* Node grid layout using CSS Grid - Vertical flow */}
+      {/* Node grid layout - vertical flow with branching */}
       <div
-        className="relative grid items-start gap-x-4 gap-y-6 justify-items-center"
+        className="relative grid items-start gap-x-3 gap-y-12"
         style={{
-          gridTemplateColumns: "repeat(2, auto)",
-          gridTemplateRows: "repeat(4, auto)",
+          gridTemplateColumns: "1fr 1fr 1fr",
+          gridTemplateRows: "repeat(3, auto)",
           zIndex: 10,
+          justifyItems: "center",
         }}
       >
-        {nodes.map((node) => {
+        {NODES.map((node) => {
           const isActive = status === node.id;
-          const isInPath = isOnActivePath(node.id);
           const count = counts[node.id];
 
-          // For row 0 and 1, span both columns (centered)
-          const shouldSpan = node.row === 0 || node.row === 1;
+          // First two rows (New, Analyzing) span both columns for centered alignment
+          const shouldSpanColumns = node.row === 0 || node.row === 1;
 
           return (
             <button
               key={node.id}
               id={`node-${node.id}`}
               onClick={() => onStatusChange(node.id)}
-              className={`
+              className={`relative
                 px-4 py-2 rounded-lg text-sm font-medium
+                hover:shadow-md active:scale-95
                 border transition-all whitespace-nowrap
                 ${
                   isActive
-                    ? "bg-neutral-800 border-current shadow-lg"
-                    : isInPath
-                    ? "bg-neutral-800 border-neutral-700 hover:border-neutral-600"
-                    : "bg-neutral-900 border-neutral-700 hover:border-neutral-600"
+                    ? `${
+                        STATUS_COLORS[node.id as keyof typeof STATUS_COLORS]
+                          ?.accent || "text-neutral-300"
+                      } bg-neutral-800 border-current shadow-lg`
+                    : "text-neutral-100 bg-neutral-800 border-neutral-700 hover:border-neutral-600"
                 }
-                ${
-                  isActive
-                    ? STATUS_COLORS[node.id as keyof typeof STATUS_COLORS]
-                        ?.accent || "text-neutral-300"
-                    : isInPath
-                    ? "text-neutral-300"
-                    : "text-neutral-400"
-                }
-                hover:shadow-md active:scale-95
               `}
               style={{
-                gridColumn: shouldSpan ? "1 / -1" : node.column + 1,
+                gridColumn: shouldSpanColumns ? "1 / -1" : node.column + 1,
                 gridRow: node.row + 1,
               }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ">
                 {/* Icon */}
-                <span
-                  className={`text-base ${
-                    isActive ? "opacity-100" : "opacity-70"
-                  }`}
-                >
-                  {node.icon}
-                </span>
+                <span className="text-base">{node.icon}</span>
 
-                {/* Label with inline count */}
-                <span className="whitespace-nowrap">
+                {/* Label with count badge */}
+                <span className=" whitespace-nowrap">
                   {node.label}
                   {count !== undefined && count > 0 && (
                     <span
-                      className={`
-                        ml-2 text-xs font-bold px-1.5 py-0.5 rounded
-                        ${
-                          isActive
-                            ? "bg-black/40"
-                            : isInPath
-                            ? "bg-neutral-950/50 text-neutral-400"
-                            : "bg-neutral-950/40 text-neutral-500"
-                        }
-                      `}
+                      className=" absolute top-0 right-0 translate-x-1/2 -translate-y-1/2
+                        ml-2 text-xs font-bold px-1.5 py-0.5 rounded bg-blue-700 text-neutral-200"
                     >
                       {count}
                     </span>

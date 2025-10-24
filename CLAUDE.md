@@ -6,6 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 BOAMP Viewer is a full-stack React application for tracking French public procurement announcements (Appels d'Offres). It features a comprehensive tagging system where users can categorize AOs through their lifecycle: new → analyzing → in_progress → won/lost/no_go. The app combines real-time BOAMP API data with local tracking persistence.
 
+## Documentation
+
+Additional documentation files in the repository:
+- `README.md` - Comprehensive project documentation and setup guide
+- `SETUP.md` - Detailed setup instructions
+- `ODSQL-GUIDE.md` - ODSQL query language reference
+- `COMPONENTS.md` - Component architecture documentation
+- `docs/AO_LIFECYCLE.md` - Detailed AO lifecycle and workflow documentation
+- `server/SYNC-FEATURE.md` - BOAMP sync feature documentation
+- `server/BLACKLIST-SYSTEM.md` - Blacklist/discard system documentation
+
 ## Architecture Overview
 
 ### Full-Stack Structure
@@ -18,8 +29,9 @@ BOAMP Viewer is a full-stack React application for tracking French public procur
 
 1. Frontend fetches BOAMP records from external API (filtered by descripteur codes 163/186/183)
 2. User interactions (tagging, status changes) persist through local tracking API
-3. SQLite database stores AO status/tags without duplicating BOAMP data
-4. Frontend organizes records by tag into kanban-style columns
+3. **Critical**: SQLite stores only tracking metadata (status/tags), NOT full BOAMP records
+4. Frontend combines external BOAMP data with local tracking status
+5. Records are organized into separate state arrays by tag/status
 
 ## Technology Stack
 
@@ -85,6 +97,7 @@ cd server && npm run test:sync # Test BOAMP sync functionality
   - `POST /ao/:idweb/tag` - Set tag/status for an AO
   - `POST /ao/:idweb/discard` - Soft delete an AO
   - `GET /ao/status/:tag` - Get all AOs with specific tag
+  - `GET /health` - Server health check endpoint
 
 ### Key API Parameters (External)
 
@@ -105,11 +118,20 @@ cd server && npm run test:sync # Test BOAMP sync functionality
 
 ### Component Structure
 
-- **App Component**: Main container with tag-based state management (separate arrays per status)
-- **GridCard Component**: Modern card-based display with expand/collapse functionality
-- **Action Buttons**: Individual components for each status transition (AnalyzeButton, etc.)
-- **FilterBar Component**: Multi-dimensional filtering (publication date, response date, status)
-- **ColumnContainer Component**: Kanban-style layout for organizing AOs by status
+Components are organized by purpose:
+- **ao/**: AO-specific components (GridCard, action buttons)
+- **ui/**: Reusable UI components (filters, badges, spinners, date selectors)
+- **layout/**: Layout components (headers, footers, columns, banners)
+- **icons/**: Icon components
+
+Key architectural components:
+- **App Component** (`src/App.tsx`): Main container with tag-based state management (separate arrays per status)
+- **GridCard Component** (`src/components/ao/GridCard.tsx`): Modern card-based display with expand/collapse functionality
+- **Action Buttons** (`src/components/ao/`): Individual components for each status transition (AnalyzeButton, InProgressButton, WonButton, LostButton, NoGoButton, RemoveTagButton, DeleteButton)
+- **FilterBar Component** (`src/components/ui/FilterBar.tsx`): Multi-dimensional filtering (publication date, response date, status)
+- **StatusFlowFilter** (`src/components/ui/StatusFlowFilter.tsx`): Visual flow diagram for status filtering with SVG paths
+- **ColumnContainer Component** (`src/components/layout/ColumnContainer.tsx`): Kanban-style layout for organizing AOs by status
+- **Date Selectors**: CompactDateSelector, DateRangePillSelector, TimelineScrubber for date filtering UI
 
 ### State Management Pattern
 
@@ -188,6 +210,10 @@ CREATE TABLE ao_tracking (
 - Use ES modules (`import/export`)
 - Scheduled with `setInterval` in `server.js`
 - Example: `expireAOs.js`, `syncBOAMP.js`
+
+### Testing & Demo Components
+
+- `src/pages/DateFilterDemo.tsx` - Interactive demo for date filtering features
 
 ## Key Files to Remember
 
